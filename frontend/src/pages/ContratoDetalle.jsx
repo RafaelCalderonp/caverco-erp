@@ -1900,6 +1900,16 @@ export default function ContratoDetalle() {
                 <span>{fmt(montosDespido.remPendiente)}</span>
               </div>
             )}
+            {montosDespido.anticipo > 0 && (<>
+              <div style={{display:'flex', justifyContent:'space-between', padding:'4px 0', borderBottom:'1px solid var(--gray-200)', color:'#b91c1c'}}>
+                <span>− Anticipo</span>
+                <span>−{fmt(montosDespido.anticipo)}</span>
+              </div>
+              <div style={{display:'flex', justifyContent:'space-between', padding:'4px 0', borderBottom:'1px solid var(--gray-300)', fontWeight:600}}>
+                <span>Total adeudado mes</span>
+                <span>{fmt(montosDespido.montoDiasNeto + montosDespido.remPendiente - montosDespido.anticipo)}</span>
+              </div>
+            </>)}
             {montosDespido.vacProp > 0 && (
               <div style={{display:'flex', justifyContent:'space-between', padding:'4px 0', borderBottom:'1px solid var(--gray-200)'}}>
                 <span className="text-muted">
@@ -1928,14 +1938,8 @@ export default function ContratoDetalle() {
                 <span>{fmt(montosDespido.indemTiempoServido)}</span>
               </div>
             )}
-            {montosDespido.anticipo > 0 && (
-              <div style={{display:'flex', justifyContent:'space-between', padding:'4px 0', borderBottom:'1px solid var(--gray-200)', color:'#b91c1c'}}>
-                <span>− Anticipo ya pagado</span>
-                <span>−{fmt(montosDespido.anticipo)}</span>
-              </div>
-            )}
             <div style={{display:'flex', justifyContent:'space-between', padding:'8px 0', marginTop:4, fontWeight:700}}>
-              <span>Total{montosDespido.anticipo > 0 ? ' a pagar' : ''}</span>
+              <span>Total</span>
               <span>{fmt(montosDespido.total)}</span>
             </div>
           </div>

@@ -1048,6 +1048,9 @@ def generar_carta_despido_docx(
         ]
     if rem_pendiente > 0:
         items.append((f"Colación y movilización proporcional — {dias_trabajados_mes} días (no imponible)", rem_pendiente))
+    if anticipo > 0:
+        items.append(("Anticipo", -anticipo))
+        items.append(("Total adeudado mes", neto_dias + rem_pendiente - anticipo))
     if vacaciones_proporcionales > 0:
         if dias_ganados_vac:
             label_vac = f"Vacaciones proporcionales (Art. 67 CT) — {dias_ganados_vac} días"
@@ -1060,8 +1063,6 @@ def generar_carta_despido_docx(
         items.append(("Indemnización sustitutiva de aviso previo (Art. 161 CT)", aviso_previo))
     if indem_tiempo_servido > 0:
         items.append(("Indemnización por tiempo servido (Art. 163 bis CT) — 2,5 días/mes", indem_tiempo_servido))
-    if anticipo > 0:
-        items.append(("Menos anticipo ya pagado", -anticipo))
 
     _parrafo(doc, ["En virtud de lo anterior, se pone a su disposición el siguiente finiquito:"], space_after=8)
 
@@ -1071,8 +1072,9 @@ def generar_carta_despido_docx(
     _cell_text(tbl.rows[0].cells[0], "CONCEPTO", bold=True, size=10, align=WD_ALIGN_PARAGRAPH.CENTER)
     _cell_text(tbl.rows[0].cells[1], "MONTO ($)", bold=True, size=10, align=WD_ALIGN_PARAGRAPH.CENTER)
     for i, (concepto, monto) in enumerate(items, 1):
-        _cell_text(tbl.rows[i].cells[0], concepto, size=10)
-        _cell_text(tbl.rows[i].cells[1], f"${monto:,}".replace(",", "."), size=10, align=WD_ALIGN_PARAGRAPH.RIGHT)
+        sub = concepto == "Total adeudado mes"
+        _cell_text(tbl.rows[i].cells[0], concepto, bold=sub, size=10)
+        _cell_text(tbl.rows[i].cells[1], f"${monto:,}".replace(",", "."), bold=sub, size=10, align=WD_ALIGN_PARAGRAPH.RIGHT)
     # Total
     total_row = tbl.rows[len(items) + 1]
     _cell_text(total_row.cells[0], "TOTAL FINIQUITO", bold=True, size=11, align=WD_ALIGN_PARAGRAPH.RIGHT)
@@ -1219,6 +1221,9 @@ def generar_finiquito_docx(
         items.append(("  Neto días trabajados", neto_dias))
     if rem_pendiente > 0:
         items.append((f"Colación y movilización proporcional — {dias_trabajados_mes} días (Art. 41 CT, no imponible)", rem_pendiente))
+    if anticipo > 0:
+        items.append(("Anticipo", -anticipo))
+        items.append(("Total adeudado mes", neto_dias + rem_pendiente - anticipo))
     if vacaciones_proporcionales > 0:
         if dias_ganados_vac:
             label_vac = (
@@ -1236,17 +1241,16 @@ def generar_finiquito_docx(
         items.append(("Indemnización sustitutiva de aviso previo (Art. 161 CT)", aviso_previo))
     if indem_tiempo_servido > 0:
         items.append(("Indemnización por tiempo servido — Art. 163 bis CT (2,5 días/mes)", indem_tiempo_servido))
-    if anticipo > 0:
-        items.append(("  Menos anticipo ya pagado", -anticipo))
 
     tbl = doc.add_table(rows=len(items) + 2, cols=2)
     _set_table_light_borders(tbl)
     _cell_text(tbl.rows[0].cells[0], "CONCEPTO", bold=True, size=10, align=WD_ALIGN_PARAGRAPH.CENTER)
     _cell_text(tbl.rows[0].cells[1], "MONTO ($)", bold=True, size=10, align=WD_ALIGN_PARAGRAPH.CENTER)
     for i, (concepto, monto) in enumerate(items, 1):
-        _cell_text(tbl.rows[i].cells[0], concepto, size=10)
+        sub = concepto == "Total adeudado mes"
+        _cell_text(tbl.rows[i].cells[0], concepto, bold=sub, size=10)
         texto_monto = _clp(abs(monto)) if monto >= 0 else f"({_clp(abs(monto))})"
-        _cell_text(tbl.rows[i].cells[1], texto_monto, size=10, align=WD_ALIGN_PARAGRAPH.RIGHT)
+        _cell_text(tbl.rows[i].cells[1], texto_monto, bold=sub, size=10, align=WD_ALIGN_PARAGRAPH.RIGHT)
     total_row = tbl.rows[len(items) + 1]
     _cell_text(total_row.cells[0], "TOTAL", bold=True, size=11, align=WD_ALIGN_PARAGRAPH.RIGHT)
     _cell_text(total_row.cells[1], _clp(total), bold=True, size=11, align=WD_ALIGN_PARAGRAPH.RIGHT)
