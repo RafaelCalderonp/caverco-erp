@@ -247,6 +247,7 @@ export default function ContratoDetalle() {
       colacion_mensual: '',
       movilizacion_mensual: '',
       dias_vacaciones_tomados: 0,
+      anticipo: '',
       descripcion_adicional: '',
     }
   })
@@ -724,7 +725,9 @@ export default function ContratoDetalle() {
       anosCompletos, indemAnos, aviso, tieneIndem, gratifMensual,
       descAfp, descSalud, descAfc, totalDescuentos, tasaAfp,
       indemTiempoServido,
-      total: montoDiasNetoFinal + remPendiente + vacProp + indemAnos + aviso + indemTiempoServido,
+      anticipo: Math.round(Number(formDespido.anticipo) || 0),
+      total: montoDiasNetoFinal + remPendiente + vacProp + indemAnos + aviso + indemTiempoServido
+        - Math.round(Number(formDespido.anticipo) || 0),
     })
   }
 
@@ -742,6 +745,7 @@ export default function ContratoDetalle() {
         colacion_mensual: Number(formDespido.colacion_mensual) || 0,
         movilizacion_mensual: Number(formDespido.movilizacion_mensual) || 0,
         dias_vacaciones_tomados: Number(formDespido.dias_vacaciones_tomados) || 0,
+        anticipo: Math.round(Number(formDespido.anticipo) || 0),
         descripcion_adicional: formDespido.descripcion_adicional,
       })
       descargarBlob(new Blob([res.data]), nombreDesdeHeader(res.headers['content-disposition'] || '', `Carta_Despido_${id}.docx`))
@@ -764,6 +768,7 @@ export default function ContratoDetalle() {
         colacion_mensual: Number(formDespido.colacion_mensual) || 0,
         movilizacion_mensual: Number(formDespido.movilizacion_mensual) || 0,
         dias_vacaciones_tomados: Number(formDespido.dias_vacaciones_tomados) || 0,
+        anticipo: Math.round(Number(formDespido.anticipo) || 0),
         descripcion_adicional: formDespido.descripcion_adicional,
       })
       descargarBlob(new Blob([res.data]), nombreDesdeHeader(res.headers['content-disposition'] || '', `Finiquito_${id}.docx`))
@@ -1747,7 +1752,7 @@ export default function ContratoDetalle() {
                 onClick={() => {
                   if (!confirm('¿Reiniciar el formulario de carta de despido? Se borrarán los datos guardados.')) return
                   localStorage.removeItem(`despido_${id}`)
-                  setFormDespido({ causal_codigo:'', fecha_termino:'', fecha_emision:'', aviso_con_30_dias:false, incluye_gratificacion:false, remun_pendiente_procede:null, colacion_mensual: contrato?.colacion ? String(Math.round(Number(contrato.colacion))) : '', movilizacion_mensual: contrato?.movilizacion ? String(Math.round(Number(contrato.movilizacion))) : '', dias_vacaciones_tomados:0, descripcion_adicional:'' })
+                  setFormDespido({ causal_codigo:'', fecha_termino:'', fecha_emision:'', aviso_con_30_dias:false, incluye_gratificacion:false, remun_pendiente_procede:null, colacion_mensual: contrato?.colacion ? String(Math.round(Number(contrato.colacion))) : '', movilizacion_mensual: contrato?.movilizacion ? String(Math.round(Number(contrato.movilizacion))) : '', dias_vacaciones_tomados:0, anticipo:'', descripcion_adicional:'' })
                   setMontosDespido(null)
                   setDespidoGuardado(false)
                   setDespidoExpandido(true)
@@ -1804,7 +1809,12 @@ export default function ContratoDetalle() {
               onChange={e => { setFormDespido(f => ({ ...f, dias_vacaciones_tomados: e.target.value })); setMontosDespido(null) }}
               style={{fontSize:13}} placeholder="0" />
           </div>
-          <div style={{margin:0}} />
+          <div className="form-group" style={{margin:0}}>
+            <label className="form-label" style={{fontSize:12}}>Anticipo ya pagado ($)</label>
+            <input className="input" type="number" value={formDespido.anticipo ?? ''}
+              onChange={e => { setFormDespido(f => ({ ...f, anticipo: e.target.value })); setMontosDespido(null) }}
+              style={{fontSize:13}} placeholder="0" />
+          </div>
           <div className="form-group" style={{margin:0}}>
             <label className="form-label" style={{fontSize:12}}>Colación mensual ($)</label>
             <input className="input" type="number" value={formDespido.colacion_mensual}
@@ -1918,8 +1928,14 @@ export default function ContratoDetalle() {
                 <span>{fmt(montosDespido.indemTiempoServido)}</span>
               </div>
             )}
+            {montosDespido.anticipo > 0 && (
+              <div style={{display:'flex', justifyContent:'space-between', padding:'4px 0', borderBottom:'1px solid var(--gray-200)', color:'#b91c1c'}}>
+                <span>− Anticipo ya pagado</span>
+                <span>−{fmt(montosDespido.anticipo)}</span>
+              </div>
+            )}
             <div style={{display:'flex', justifyContent:'space-between', padding:'8px 0', marginTop:4, fontWeight:700}}>
-              <span>Total</span>
+              <span>Total{montosDespido.anticipo > 0 ? ' a pagar' : ''}</span>
               <span>{fmt(montosDespido.total)}</span>
             </div>
           </div>

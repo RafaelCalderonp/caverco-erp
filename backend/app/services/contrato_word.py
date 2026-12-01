@@ -975,6 +975,7 @@ def generar_carta_despido_docx(
     dias_pendientes_vac: float = 0,
     dias_calendario_vac: float = 0,
     dias_inhabiles_vac: float = 0,
+    anticipo: int = 0,
 ) -> bytes:
     from decimal import Decimal
     causal_info = CAUSALES_DESPIDO.get(causal_codigo, ("", causal_codigo, False, False))
@@ -1030,7 +1031,7 @@ def generar_carta_despido_docx(
     # monto_dias_trabajados ya incluye gratificación proporcional (combinados en frontend)
     total_descuentos = desc_afp + desc_salud + desc_afc
     neto_dias = monto_dias_trabajados - total_descuentos
-    total = neto_dias + rem_pendiente + vacaciones_proporcionales + indemnizacion_anos + aviso_previo + indem_tiempo_servido
+    total = neto_dias + rem_pendiente + vacaciones_proporcionales + indemnizacion_anos + aviso_previo + indem_tiempo_servido - anticipo
 
     label_dias = f"Remuneración días trabajados — {dias_trabajados_mes} días"
     if gratificacion > 0:
@@ -1059,6 +1060,8 @@ def generar_carta_despido_docx(
         items.append(("Indemnización sustitutiva de aviso previo (Art. 161 CT)", aviso_previo))
     if indem_tiempo_servido > 0:
         items.append(("Indemnización por tiempo servido (Art. 163 bis CT) — 2,5 días/mes", indem_tiempo_servido))
+    if anticipo > 0:
+        items.append(("Menos anticipo ya pagado", -anticipo))
 
     _parrafo(doc, ["En virtud de lo anterior, se pone a su disposición el siguiente finiquito:"], space_after=8)
 
@@ -1131,12 +1134,13 @@ def generar_finiquito_docx(
     dias_pendientes_vac: float = 0,
     dias_calendario_vac: float = 0,
     dias_inhabiles_vac: float = 0,
+    anticipo: int = 0,
 ) -> bytes:
     causal_info = CAUSALES_DESPIDO.get(causal_codigo, ("", causal_codigo, False, False))
     art_ref, causal_texto, tiene_indem, tiene_aviso = causal_info
     fecha_emision = fecha_emision or fecha_termino
 
-    total = neto_dias + rem_pendiente + vacaciones_proporcionales + indemnizacion_anos + aviso_previo + indem_tiempo_servido
+    total = neto_dias + rem_pendiente + vacaciones_proporcionales + indemnizacion_anos + aviso_previo + indem_tiempo_servido - anticipo
 
     doc = Document()
     style = doc.styles["Normal"]
@@ -1232,6 +1236,8 @@ def generar_finiquito_docx(
         items.append(("Indemnización sustitutiva de aviso previo (Art. 161 CT)", aviso_previo))
     if indem_tiempo_servido > 0:
         items.append(("Indemnización por tiempo servido — Art. 163 bis CT (2,5 días/mes)", indem_tiempo_servido))
+    if anticipo > 0:
+        items.append(("  Menos anticipo ya pagado", -anticipo))
 
     tbl = doc.add_table(rows=len(items) + 2, cols=2)
     _set_table_light_borders(tbl)
