@@ -140,7 +140,8 @@ function SelectorTrabajadoresPorCC({ empleados, centrosCosto, asistentesActuales
 
 export default function Capacitaciones() {
   const { empresaActual } = useEmpresa()
-  const esArchimet = empresaActual?.rut === RUT_ARCHIMET
+  // Metalsmart SpA usa el mismo formato y procedimientos que Instalaciones Arquitectónicas.
+  const esArchimet = empresaActual?.rut === RUT_ARCHIMET || /metal\s*smart/i.test(empresaActual?.razon_social || '')
 
   const [tab, setTab] = useState('cap')
   const [capacitaciones, setCapacitaciones] = useState([])
