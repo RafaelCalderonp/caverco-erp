@@ -128,8 +128,8 @@ def _logo_bytes(logo_url: str | None) -> bytes | None:
 def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_nombre, isapre_nombre, tipo_contrato_codigo,
                           formato: str = "A") -> bytes:
     """formato "A" (antiguo): SEGUNDO con la facultad del art. 12 y pago el día cinco hábil.
-    formato "N" (nuevo): en contratos por obra el SEGUNDO circunscribe el lugar a la obra
-    (art. 10 bis) y el pago es el día cinco."""
+    formato "N" (nuevo): el SEGUNDO circunscribe el lugar a la obra (texto art. 10 bis, exigido
+    por algunos mandantes aunque el contrato no sea por obra) y el pago es el día cinco."""
     nuevo = (formato or "A").upper() == "N"
     doc = Document()
     style = doc.styles["Normal"]
@@ -172,7 +172,7 @@ def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_n
         "de las obligaciones que impone el contrato.",
     ])
 
-    if obra and tipo_contrato_codigo == "POR_OBRA" and nuevo:
+    if obra and nuevo:
         # Contrato por obra o faena (art. 10 bis CT): su objeto es una obra
         # específica, por lo que no cabe la cláusula de traslado del art. 12 a
         # otro sitio.
