@@ -93,7 +93,10 @@ def _logo_bytes_from_url(logo_url: str | None) -> bytes | None:
         return None
 
 
-def _add_logo(cell, logo_url: str | None = None):
+RUT_ARCHIMET = "77.868.358-K"
+
+
+def _add_logo(cell, logo_url: str | None = None, empresa=None):
     cell.text = ""
     p = cell.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -101,6 +104,9 @@ def _add_logo(cell, logo_url: str | None = None):
     logo_data = _logo_bytes_from_url(logo_url)
     if logo_data:
         run.add_picture(io.BytesIO(logo_data), width=Cm(2.8))
+    elif empresa is not None and getattr(empresa, "rut", None) != RUT_ARCHIMET:
+        # Otra empresa sin logo cargado: el documento va sin logo (no el de Archimet).
+        return
     elif os.path.exists(LOGO_PATH):
         run.add_picture(LOGO_PATH, width=Cm(2.8))
     else:
@@ -158,7 +164,7 @@ def generar_capacitacion_docx(capacitacion, procedimiento, asistentes, empresa_n
     logo_cell = hdr.cell(0, 0)
     logo_cell.merge(hdr.cell(1, 0))
     logo_cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-    _add_logo(logo_cell, getattr(empresa, "logo_url", None))
+    _add_logo(logo_cell, getattr(empresa, "logo_url", None), empresa)
 
     # Título centro
     _cell_para(hdr.cell(0, 1), "Documento de Prevención de Riesgos.", bold=False, size=9,
@@ -368,7 +374,7 @@ def generar_capacitacion_archimet_docx(capacitacion, procedimiento, asistentes, 
     logo_cell = hdr.cell(0, 0)
     logo_cell.merge(hdr.cell(1, 0))
     logo_cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-    _add_logo(logo_cell, getattr(empresa, "logo_url", None))
+    _add_logo(logo_cell, getattr(empresa, "logo_url", None), empresa)
 
     _cell_para(hdr.cell(0, 1), "SISTEMA DE GESTION INTEGRADOS", bold=False, size=8,
                align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -1225,7 +1231,7 @@ def generar_irl_docx(
     logo_cell = hdr_tbl.rows[0].cells[0]
     logo_cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     logo_url = getattr(empresa, "logo_url", None) if empresa else None
-    _add_logo(logo_cell, logo_url)
+    _add_logo(logo_cell, logo_url, empresa)
 
     # Título centro
     title_cell = hdr_tbl.rows[0].cells[1]
