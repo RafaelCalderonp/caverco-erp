@@ -137,7 +137,7 @@ export const contratosApi = {
   update:      (id, d)         => api.patch(`/contratos/${id}`, d),
   delete:      (id)            => api.delete(`/contratos/${id}`),
   finiquitar:  (id, params)    => api.post(`/contratos/${id}/finiquitar`, null, { params }),
-  descargarWord: (id)          => api.get(`/contratos/${id}/word`, { responseType: 'blob' }),
+  descargarWord: (id, formato = 'A') => api.get(`/contratos/${id}/word`, { params: { formato }, responseType: 'blob' }),
   anexos: {
     list:   (idContrato)       => api.get(`/contratos/${idContrato}/anexos`),
     create: (idContrato, d)    => api.post(`/contratos/${idContrato}/anexos`, d),

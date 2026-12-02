@@ -172,7 +172,7 @@ async def obtener_contrato_full(id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{id}/word")
-async def descargar_contrato_word(id: int, db: AsyncSession = Depends(get_db)):
+async def descargar_contrato_word(id: int, formato: str = "A", db: AsyncSession = Depends(get_db)):
     contrato = await _get_contrato_or_404(id, db)
     empleado = await db.get(Empleado, contrato.id_empleado)
     if empleado is None:
@@ -193,6 +193,7 @@ async def descargar_contrato_word(id: int, db: AsyncSession = Depends(get_db)):
         afp_nombre=afp.nombre if afp else None,
         isapre_nombre=isapre.nombre if isapre else None,
         tipo_contrato_codigo=tipo_contrato.codigo if tipo_contrato else None,
+        formato=formato,
     )
     TIPO_LABEL = {
         "INDEFINIDO": "Contrato Indefinido",

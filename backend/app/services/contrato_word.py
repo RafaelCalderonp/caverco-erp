@@ -125,7 +125,12 @@ def _logo_bytes(logo_url: str | None) -> bytes | None:
         return None
 
 
-def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_nombre, isapre_nombre, tipo_contrato_codigo) -> bytes:
+def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_nombre, isapre_nombre, tipo_contrato_codigo,
+                          formato: str = "A") -> bytes:
+    """formato "A" (antiguo): SEGUNDO con la facultad del art. 12 y pago el día cinco hábil.
+    formato "N" (nuevo): en contratos por obra el SEGUNDO circunscribe el lugar a la obra
+    (art. 10 bis) y el pago es el día cinco."""
+    nuevo = (formato or "A").upper() == "N"
     doc = Document()
     style = doc.styles["Normal"]
     style.font.name = "Calibri"
@@ -167,7 +172,7 @@ def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_n
         "de las obligaciones que impone el contrato.",
     ])
 
-    if obra and tipo_contrato_codigo == "POR_OBRA":
+    if obra and tipo_contrato_codigo == "POR_OBRA" and nuevo:
         # Contrato por obra o faena (art. 10 bis CT): su objeto es una obra
         # específica, por lo que no cabe la cláusula de traslado del art. 12 a
         # otro sitio.
@@ -242,7 +247,9 @@ def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_n
         ])
     _parrafo(doc, [
         "Las remuneraciones se pagarán, dentro de la hora siguiente del término de la jornada laboral, en "
-        "moneda nacional, el día cinco hábil del mes siguiente al que se devengaron las remuneraciones "
+        "moneda nacional, ",
+        ("el día Cinco" if nuevo else "el día cinco hábil", nuevo),
+        " del mes siguiente al que se devengaron las remuneraciones "
         "respectivas, en dinero efectivo o, por solicitarlo el trabajador en este acto, por medio de una "
         "chequera electrónica, vale vista o transferencia bancaria. Del monto de las remuneraciones, la "
         "Empresa hará las deducciones que establecen las leyes vigentes o que sean autorizadas por EL "

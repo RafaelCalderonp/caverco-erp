@@ -311,10 +311,11 @@ export default function ContratoDetalle() {
     } finally { setDescargandoAnexoId(null) }
   }
 
+  const [formatoContrato, setFormatoContrato] = useState('A')
   async function descargarWord() {
     setDescargando(true); setErrorDescarga('')
     try {
-      const r = await contratosApi.descargarWord(id)
+      const r = await contratosApi.descargarWord(id, formatoContrato)
       const nombre = nombreDesdeHeader(r.headers['content-disposition'] || '', `Contrato_${id}.docx`)
       descargarBlob(new Blob([r.data]), nombre)
     } catch (err) {
@@ -901,6 +902,12 @@ export default function ContratoDetalle() {
               {cargandoEdicion ? 'Cargando…' : '✏️ Editar'}
             </button>
           )}
+          <select className="select" style={{width:'auto', fontSize:13}} value={formatoContrato}
+            onChange={e => setFormatoContrato(e.target.value)}
+            title="A: formato antiguo (art. 12, pago día cinco hábil) · N: formato nuevo (art. 10 bis en contratos por obra, pago día cinco)">
+            <option value="A">Formato A (antiguo)</option>
+            <option value="N">Formato N (nuevo)</option>
+          </select>
           <button className="btn btn-primary btn-sm" onClick={descargarWord} disabled={descargando}>
             {descargando ? 'Generando…' : '📄 Descargar Word'}
           </button>
