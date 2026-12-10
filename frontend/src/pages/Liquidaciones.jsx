@@ -528,6 +528,18 @@ export default function Liquidaciones() {
     }
   }
 
+  const recalcularLiquidacion = async (l) => {
+    const nombre = l.nombre_empleado || `Trabajador #${l.id_empleado}`
+    if (!confirm(`¿Recalcular la liquidación de ${nombre} (${l.periodo}) con la UF/indicadores, el contrato y el Registro de Asistencia actuales? Se mantienen horas extra, bonos y anticipos ingresados.`)) return
+    try {
+      const r = await liquidacionesApi.recalcular(l.id)
+      const { nombre_empleado, rut_empleado, cc_codigo, cc_nombre, ...datos } = r.data
+      setLista(prev => prev.map(x => x.id === l.id ? { ...x, ...datos } : x))
+    } catch (e) {
+      alert(e.response?.data?.detail || 'No se pudo recalcular la liquidación')
+    }
+  }
+
   const eliminarLiquidacion = async (l) => {
     const nombre = l.nombre_empleado || `Trabajador #${l.id_empleado}`
     if (!confirm(`¿Eliminar la liquidación de ${nombre} (${l.periodo})? Esta acción no se puede deshacer.`)) return
@@ -1050,6 +1062,13 @@ export default function Liquidaciones() {
                         <button className="btn btn-primary btn-sm" style={{...btnLiqStyle,marginLeft:4}}
                           onClick={() => marcarPagada(l)}>
                           💰 Pagar
+                        </button>
+                      )}
+                      {l.estado === 'EMITIDA' && (
+                        <button className="btn btn-outline btn-sm" style={{...btnLiqStyle,marginLeft:4}}
+                          title="Recalcular con los indicadores (UF), el contrato y la asistencia actuales"
+                          onClick={() => recalcularLiquidacion(l)}>
+                          🔄
                         </button>
                       )}
                       {l.estado !== 'PAGADA' && (

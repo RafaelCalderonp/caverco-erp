@@ -108,6 +108,7 @@ export const liquidacionesApi = {
   get:             (id)           => api.get(`/liquidaciones/${id}`),
   marcarPagada:    (id)           => api.patch(`/liquidaciones/${id}/pagar`),
   eliminar:        (id)           => api.delete(`/liquidaciones/${id}`),
+  recalcular:      (id)           => api.post(`/liquidaciones/${id}/recalcular`),
   indicadores:     (periodo)      => api.get(`/liquidaciones/indicadores/${periodo}`),
   refrescarIndicadores: (periodo) => api.post(`/liquidaciones/indicadores/${periodo}/refrescar`),
   corregirUf: (periodo, valor_uf) => api.patch(`/liquidaciones/indicadores/${periodo}/uf`, { valor_uf }),

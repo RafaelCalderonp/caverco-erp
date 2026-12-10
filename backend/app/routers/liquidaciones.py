@@ -1029,6 +1029,65 @@ async def marcar_pagada(id: int, db: AsyncSession = Depends(get_db)):
     return liq
 
 
+@router.post("/{id}/recalcular", response_model=LiquidacionOut,
+             dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN", "RRHH"))])
+async def recalcular_liquidacion(id: int, db: AsyncSession = Depends(get_db)):
+    """Recalcula una liquidación EMITIDA con los indicadores actuales del período
+    (ej. UF corregida), el contrato vigente en el período y los días del Registro
+    de Asistencia, conservando los montos ingresados (horas extra, bonos,
+    anticipos, etc.). Evita tener que eliminarla y emitirla de nuevo."""
+    liq = await db.get(Liquidacion, id)
+    if not liq:
+        raise HTTPException(404, "Liquidación no encontrada")
+    if liq.estado != "EMITIDA":
+        raise HTTPException(400, f"Solo se pueden recalcular liquidaciones EMITIDAS (estado actual: {liq.estado})")
+    await _verificar_periodo_abierto(liq.periodo, db)
+
+    # Días trabajados según el Registro de Asistencia (Ausente y Licencia no cuentan)
+    dias = liq.dias_trabajados or 30
+    filas = (await db.execute(
+        select(RegistroAsistencia.estado)
+        .where(RegistroAsistencia.periodo == liq.periodo, RegistroAsistencia.id_empleado == liq.id_empleado)
+    )).scalars().all()
+    if filas:
+        dias = max(0, 30 - sum(1 for e in filas if e in ("AUSENTE", "LICENCIA")))
+    factor = Decimal(dias) / Decimal(liq.dias_trabajados) if liq.dias_trabajados else Decimal(1)
+    prop = lambda v: (Decimal(v or 0) * factor).quantize(Decimal("1"))
+
+    otros_desc = Decimal(liq.total_otros_desc or 0) - Decimal(liq.anticipo or 0) - Decimal(liq.prestamo or 0) - Decimal(liq.apv or 0)
+    req = LiquidacionPreviewRequest(
+        id_empleado=liq.id_empleado, periodo=liq.periodo, dias_trabajados=dias,
+        horas_extra_50=liq.horas_extra_50 or 0, horas_extra_100=liq.horas_extra_100 or 0,
+        aguinaldo=liq.aguinaldo or 0,
+        bono_imponible=liq.bono_imponible or 0, bono_imponible_glosa=liq.bono_imponible_glosa,
+        colacion=prop(liq.colacion), movilizacion=prop(liq.movilizacion), viaticos=prop(liq.viaticos),
+        asig_familiar=liq.asig_familiar or 0, otros_haberes=liq.otros_haberes or 0,
+        bono_no_imponible=liq.bono_no_imponible or 0, bono_no_imponible_glosa=liq.bono_no_imponible_glosa,
+        anticipo=liq.anticipo or 0, prestamo=liq.prestamo or 0, otros_descuentos=max(Decimal(0), otros_desc),
+        observacion=liq.observacion,
+    )
+    emp = await _get_empleado(liq.id_empleado, db)
+    ind = await construir_indicadores(db, emp, liq.periodo)
+    contrato_periodo = await _contrato_del_periodo(emp, liq.periodo, db)
+    res = calcular_liquidacion(_build_entrada(emp, req, contrato_periodo), ind)
+
+    liq.valor_uf, liq.valor_utm = ind.uf, ind.utm
+    liq.dias_trabajados = dias
+    for campo in (
+        "sueldo_base", "gratificacion", "horas_extra_50", "horas_extra_100", "aguinaldo",
+        "bono_imponible", "colacion", "movilizacion", "viaticos", "asig_familiar", "otros_haberes",
+        "bono_no_imponible", "total_haberes", "descuento_afp", "descuento_salud", "adicional_salud",
+        "impuesto_unico", "afc_trabajador", "total_desc_legales", "anticipo", "prestamo", "apv",
+        "total_otros_desc", "base_tributaria", "liquido_a_pagar", "afc_empleador", "sis_empleador",
+        "aporte_empleador_afp", "seguro_social_empleador", "rentabilidad_protegida_empleador",
+        "mutual_empleador", "total_costo_empleador",
+    ):
+        setattr(liq, campo, getattr(res, campo))
+    await db.flush()
+    await db.refresh(liq)
+    return liq
+
+
 @router.delete("/{id}", status_code=204,
                dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN"))])
 async def eliminar_liquidacion(id: int, db: AsyncSession = Depends(get_db)):
