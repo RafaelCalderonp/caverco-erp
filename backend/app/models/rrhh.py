@@ -529,6 +529,8 @@ class ValorUfUtm(Base):
     seguro_social         = Column(Numeric(6,4), default=Decimal("0.009"))
     rentabilidad_protegida = Column(Numeric(6,4), default=Decimal("0.009"))
     fuente                = Column(String(40), default="MANUAL")  # MANUAL / API_GATEWAY / FALLBACK
+    uf_verificada         = Column(Boolean, nullable=False, default=False)   # UF del último día del mes confirmada
+    utm_verificada        = Column(Boolean, nullable=False, default=False)   # UTM del mes confirmada
     cerrado               = Column(Boolean, nullable=False, default=False)
     created_at            = Column(TIMESTAMPTZ, server_default=func.now())
 

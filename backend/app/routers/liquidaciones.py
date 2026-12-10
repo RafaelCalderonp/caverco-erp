@@ -22,7 +22,7 @@ from app.utils.feriados import es_habil
 from app.services.liquidaciones import (
     EntradaLiquidacion, IndicadoresPrevired, calcular_liquidacion, calcular_finiquito, _r
 )
-from app.services.indicadores import asegurar_indicadores, construir_indicadores, obtener_valor_periodo, obtener_tramos_periodo, refrescar_indicadores
+from app.services.indicadores import asegurar_indicadores, construir_indicadores, obtener_valor_periodo, obtener_tramos_periodo, refrescar_indicadores, verificar_uf_utm, exigir_uf_utm
 from app.services.previred_export import generar_csv_previred
 from app.services.libro_remuneraciones import generar_csv_libro_remuneraciones, nombre_archivo
 from app.services.liquidacion_word import generar_liquidacion_docx, generar_cc_docx, generar_comprobante_efectivo_docx
@@ -209,6 +209,8 @@ async def obtener_indicadores_periodo(periodo: str, db: AsyncSession = Depends(g
     """
     await asegurar_indicadores(db, periodo)
     val    = await obtener_valor_periodo(db, periodo)
+    if not val.cerrado:
+        val = await verificar_uf_utm(db, periodo)
     tramos = await obtener_tramos_periodo(db, periodo)
     afps_res = await db.execute(select(AFP).where(AFP.activa == True).order_by(AFP.nombre))
     afps = afps_res.scalars().all()
@@ -219,6 +221,8 @@ async def obtener_indicadores_periodo(periodo: str, db: AsyncSession = Depends(g
         "periodo": periodo,
         "fuente": val.fuente,
         "cerrado": val.cerrado,
+        "uf_verificada": val.uf_verificada,
+        "utm_verificada": val.utm_verificada,
         "indicadores": {
             "uf": float(val.valor_uf), "utm": float(val.valor_utm), "uta": round(uta),
             "sueldo_minimo": float(val.sueldo_minimo), "tope_gratif": float(val.tope_gratificacion),
@@ -245,23 +249,31 @@ async def obtener_indicadores_periodo(periodo: str, db: AsyncSession = Depends(g
 
 
 class UfManualIn(BaseModel):
-    valor_uf: Decimal
+    valor_uf: Optional[Decimal] = None
+    valor_utm: Optional[Decimal] = None
 
 
 @router.patch("/indicadores/{periodo}/uf", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN"))])
 async def corregir_uf_periodo(periodo: str, body: UfManualIn, db: AsyncSession = Depends(get_db)):
     """Corrige a mano la UF del período (la que usa Previred para convertir los
     planes de Isapre en UF), cuando la obtenida automáticamente no coincide."""
-    if body.valor_uf <= 0:
-        raise HTTPException(400, "La UF debe ser mayor que cero")
+    if body.valor_uf is None and body.valor_utm is None:
+        raise HTTPException(400, "Indica la UF o la UTM")
+    if (body.valor_uf is not None and body.valor_uf <= 0) or (body.valor_utm is not None and body.valor_utm <= 0):
+        raise HTTPException(400, "Los valores deben ser mayores que cero")
     await asegurar_indicadores(db, periodo)
     val = await obtener_valor_periodo(db, periodo)
     if val.cerrado:
         raise HTTPException(400, "El período está cerrado; no se pueden modificar los indicadores.")
-    val.valor_uf = body.valor_uf
+    if body.valor_uf is not None:
+        val.valor_uf, val.uf_verificada = body.valor_uf, True
+    if body.valor_utm is not None:
+        val.valor_utm, val.utm_verificada = body.valor_utm, True
+        from app.services.indicadores import _recalcular_tramos
+        await _recalcular_tramos(db, periodo, body.valor_utm)
     val.fuente = "MANUAL"
     await db.flush()
-    return {"periodo": periodo, "uf": float(val.valor_uf), "fuente": val.fuente}
+    return {"periodo": periodo, "uf": float(val.valor_uf), "utm": float(val.valor_utm), "fuente": val.fuente}
 
 
 @router.post("/indicadores/{periodo}/refrescar", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN", "RRHH"))])
@@ -271,6 +283,7 @@ async def refrescar_indicadores_periodo(periodo: str, db: AsyncSession = Depends
     if val and val.cerrado:
         raise HTTPException(400, "El período está cerrado; no se pueden actualizar los indicadores.")
     await refrescar_indicadores(db, periodo)
+    await verificar_uf_utm(db, periodo)
     val    = await obtener_valor_periodo(db, periodo)
     tramos = await obtener_tramos_periodo(db, periodo)
     afps_res = await db.execute(select(AFP).where(AFP.activa == True).order_by(AFP.nombre))
@@ -280,6 +293,7 @@ async def refrescar_indicadores_periodo(periodo: str, db: AsyncSession = Depends
     uta = float(val.valor_utm) * 12
     return {
         "periodo": periodo, "fuente": val.fuente, "cerrado": val.cerrado,
+        "uf_verificada": val.uf_verificada, "utm_verificada": val.utm_verificada,
         "indicadores": {
             "uf": float(val.valor_uf), "utm": float(val.valor_utm), "uta": round(uta),
             "sueldo_minimo": float(val.sueldo_minimo), "tope_gratif": float(val.tope_gratificacion),
@@ -359,6 +373,7 @@ async def calcular_preview(req: LiquidacionPreviewRequest, db: AsyncSession = De
     Calcula una liquidación sin guardarla (preview), usando los indicadores
     previsionales versionados del período en BD.
     """
+    await exigir_uf_utm(db, req.periodo)
     emp      = await _get_empleado(req.id_empleado, db)
     ind      = await construir_indicadores(db, emp, req.periodo)
     contrato = await _contrato_del_periodo(emp, req.periodo, db)
@@ -475,6 +490,7 @@ async def emitir_liquidacion(req: LiquidacionPreviewRequest, db: AsyncSession = 
 
     await _verificar_periodo_abierto(req.periodo, db)
 
+    await exigir_uf_utm(db, req.periodo)
     emp      = await _get_empleado(req.id_empleado, db)
     ind      = await construir_indicadores(db, emp, req.periodo)
     contrato_periodo = await _contrato_del_periodo(emp, req.periodo, db)
@@ -1066,6 +1082,7 @@ async def recalcular_liquidacion(id: int, db: AsyncSession = Depends(get_db)):
         anticipo=liq.anticipo or 0, prestamo=liq.prestamo or 0, otros_descuentos=max(Decimal(0), otros_desc),
         observacion=liq.observacion,
     )
+    await exigir_uf_utm(db, liq.periodo)
     emp = await _get_empleado(liq.id_empleado, db)
     ind = await construir_indicadores(db, emp, liq.periodo)
     contrato_periodo = await _contrato_del_periodo(emp, liq.periodo, db)

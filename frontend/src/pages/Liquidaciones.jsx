@@ -323,6 +323,7 @@ export default function Liquidaciones() {
   const [empleados, setEmpleados] = useState([])
   const periodoIndicadores = periodo
   const [indicadores, setIndicadores] = useState(null)
+  const [verifUfUtm, setVerifUfUtm] = useState({ uf: true, utm: true })
   const [fuenteIndicadores, setFuenteIndicadores] = useState(null)
   const [afpData, setAfpData] = useState([])
   const [afcData, setAfcData] = useState([])
@@ -405,6 +406,7 @@ export default function Liquidaciones() {
       .then(r => {
         setIndicadores(r.data.indicadores)
         setFuenteIndicadores(r.data.fuente)
+        setVerifUfUtm({ uf: r.data.uf_verificada !== false, utm: r.data.utm_verificada !== false })
         setAfpData(r.data.afp || [])
         setAfcData(r.data.afc || [])
         setTramosIU(r.data.tramos_impuesto_unico || [])
@@ -818,7 +820,7 @@ export default function Liquidaciones() {
                   <strong style={{fontSize:13}}>📊 Indicadores Previsionales</strong>
                   <span style={{fontSize:13,color:'var(--gray-500)',padding:'2px 6px'}}>{periodoIndicadores}</span>
                   <button title="Actualizar desde Gael Cloud" disabled={refrescando}
-                    onClick={async e => { e.stopPropagation(); setRefrescando(true); try { const r = await liquidacionesApi.refrescarIndicadores(periodoIndicadores); setIndicadores(r.data.indicadores); setFuenteIndicadores(r.data.fuente); setAfpData(r.data.afp||[]); setAfcData(r.data.afc||[]); setTramosIU(r.data.tramos_impuesto_unico||[]) } catch{} finally { setRefrescando(false) } }}
+                    onClick={async e => { e.stopPropagation(); setRefrescando(true); try { const r = await liquidacionesApi.refrescarIndicadores(periodoIndicadores); setIndicadores(r.data.indicadores); setFuenteIndicadores(r.data.fuente); setVerifUfUtm({ uf: r.data.uf_verificada !== false, utm: r.data.utm_verificada !== false }); setAfpData(r.data.afp||[]); setAfcData(r.data.afc||[]); setTramosIU(r.data.tramos_impuesto_unico||[]) } catch{} finally { setRefrescando(false) } }}
                     style={{fontSize:12,border:'1px solid #cbd5e1',borderRadius:4,padding:'2px 8px',background:'var(--bg)',cursor:'pointer',color:'var(--primary)'}}>
                     {refrescando ? '…' : '🔄'}
                   </button>
@@ -846,6 +848,11 @@ export default function Liquidaciones() {
               <Chip label="Rentabilidad Protegida" value={pct(indicadores.rentabilidad_protegida,1)} />
             </div>
 
+            {(!verifUfUtm.uf || !verifUfUtm.utm) && (
+              <div style={{padding:'8px 12px',borderTop:'1px solid #fecaca',background:'#fef2f2',color:'#b91c1c',fontSize:12,fontWeight:600}}>
+                ⚠️ No existe {!verifUfUtm.uf ? 'la UF del último día del mes' : ''}{!verifUfUtm.uf && !verifUfUtm.utm ? ' ni ' : ''}{!verifUfUtm.utm ? `la UTM de ${periodo}` : ''} para el cálculo: no se pueden calcular ni emitir liquidaciones de este período hasta obtenerla o ingresarla a mano.
+              </div>
+            )}
             {usuario?.rol === 'SUPERADMIN' && (
               <div style={{padding:'8px 12px',borderTop:'1px solid #bfdbfe',display:'flex',alignItems:'center',gap:10}}>
                 <button onClick={e => { e.stopPropagation(); recalcularAportesPatronales() }} disabled={recalculandoAportes}
@@ -861,12 +868,27 @@ export default function Liquidaciones() {
                     if (!(v > 0)) { alert('Valor de UF inválido'); return }
                     try {
                       const r = await liquidacionesApi.corregirUf(periodo, v)
-                      setIndicadores(ind => ({ ...ind, uf: r.data.uf })); setFuenteIndicadores(r.data.fuente)
+                      setIndicadores(ind => ({ ...ind, uf: r.data.uf })); setFuenteIndicadores(r.data.fuente); setVerifUfUtm(v => ({ ...v, uf: true }))
                       alert(`UF de ${periodo} corregida a ${r.data.uf}. Las liquidaciones ya emitidas de este período deben eliminarse y emitirse de nuevo para tomar la UF corregida.`)
                     } catch (err) { alert(err.response?.data?.detail || 'No se pudo corregir la UF') }
                   }}
                   style={{fontSize:12,border:'1px solid #cbd5e1',borderRadius:4,padding:'4px 10px',background:'var(--bg)',cursor:'pointer',color:'var(--primary)'}}>
                   ✏️ Corregir UF de {periodo}
+                </button>
+                <button onClick={async e => {
+                    e.stopPropagation()
+                    const txt = prompt(`UTM de ${periodo} (ej. 70588). Actual: ${indicadores?.utm ?? '—'}`)
+                    if (!txt) return
+                    const v = Number(String(txt).replace(/\./g, '').replace(',', '.'))
+                    if (!(v > 0)) { alert('Valor de UTM inválido'); return }
+                    try {
+                      const r = await liquidacionesApi.corregirUtm(periodo, v)
+                      setIndicadores(ind => ({ ...ind, utm: r.data.utm })); setFuenteIndicadores(r.data.fuente); setVerifUfUtm(x => ({ ...x, utm: true }))
+                      alert(`UTM de ${periodo} corregida a ${r.data.utm}.`)
+                    } catch (err) { alert(err.response?.data?.detail || 'No se pudo corregir la UTM') }
+                  }}
+                  style={{fontSize:12,border:'1px solid #cbd5e1',borderRadius:4,padding:'4px 10px',background:'var(--bg)',cursor:'pointer',color:'var(--primary)'}}>
+                  ✏️ Corregir UTM de {periodo}
                 </button>
               </div>
             )}

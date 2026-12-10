@@ -20,6 +20,7 @@ from app.models.rrhh import Empleado, ValorUfUtm, TramoImpuestoUnico, Contrato, 
 from sqlalchemy import delete
 from app.services.liquidaciones import IndicadoresPrevired, TRAMOS_IU_2026, calcular_tramos_desde_utm
 from app.services.previred import get_previred_service
+from app.services.uf_utm_oficial import uf_ultimo_dia, utm_del_mes, ultimo_dia
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +90,8 @@ async def refrescar_indicadores(db: AsyncSession, periodo: str) -> None:
         existing.seguro_social      = raw.get("seguro_social", Decimal("0.009"))
         existing.rentabilidad_protegida = raw.get("rentabilidad_protegida", Decimal("0.009"))
         existing.fuente             = fuente
+        existing.uf_verificada      = False
+        existing.utm_verificada     = False
     else:
         db.add(ValorUfUtm(
             periodo=periodo,
@@ -156,3 +159,46 @@ async def construir_indicadores(db: AsyncSession, emp: Empleado, periodo: str) -
         rentabilidad_protegida=val.rentabilidad_protegida, tasa_mutual=tasa_mutual,
         tramos_iu=tramos or TRAMOS_IU_2026,
     )
+
+
+async def _recalcular_tramos(db: AsyncSession, periodo: str, utm: Decimal) -> None:
+    await db.execute(delete(TramoImpuestoUnico).where(TramoImpuestoUnico.periodo == periodo))
+    for desde, hasta, factor, rebaja in calcular_tramos_desde_utm(utm):
+        db.add(TramoImpuestoUnico(periodo=periodo, desde=desde, hasta=hasta, factor=factor, monto_rebaja=rebaja))
+
+
+async def verificar_uf_utm(db: AsyncSession, periodo: str) -> ValorUfUtm:
+    """Confirma la UF del último día del mes y la UTM del mes contra la fuente
+    oficial y las corrige si difieren. Lo ingresado a mano no se toca."""
+    await asegurar_indicadores(db, periodo)
+    val = await obtener_valor_periodo(db, periodo)
+    if not val.uf_verificada:
+        uf = await uf_ultimo_dia(periodo)
+        if uf is not None:
+            val.valor_uf, val.uf_verificada = uf, True
+    if not val.utm_verificada:
+        utm = await utm_del_mes(periodo)
+        if utm is not None:
+            if utm != val.valor_utm:
+                val.valor_utm = utm
+                await _recalcular_tramos(db, periodo, utm)
+            val.utm_verificada = True
+    await db.flush()
+    return val
+
+
+async def exigir_uf_utm(db: AsyncSession, periodo: str) -> None:
+    """Impide calcular liquidaciones si no existe la UF del último día del mes o
+    la UTM del mes para el período."""
+    from fastapi import HTTPException
+    val = await verificar_uf_utm(db, periodo)
+    if val.cerrado:
+        return
+    faltan = []
+    if not val.uf_verificada:
+        faltan.append(f"la UF del último día del mes ({ultimo_dia(periodo):%d-%m-%Y})")
+    if not val.utm_verificada:
+        faltan.append(f"la UTM de {periodo}")
+    if faltan:
+        raise HTTPException(409, f"No existe {' ni '.join(faltan)} para el cálculo. "
+                                 "Ingrésala en el panel de indicadores (Corregir UF/UTM) o inténtalo más tarde.")
