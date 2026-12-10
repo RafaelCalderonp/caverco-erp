@@ -110,6 +110,7 @@ export const liquidacionesApi = {
   eliminar:        (id)           => api.delete(`/liquidaciones/${id}`),
   indicadores:     (periodo)      => api.get(`/liquidaciones/indicadores/${periodo}`),
   refrescarIndicadores: (periodo) => api.post(`/liquidaciones/indicadores/${periodo}/refrescar`),
+  corregirUf: (periodo, valor_uf) => api.patch(`/liquidaciones/indicadores/${periodo}/uf`, { valor_uf }),
   recalcularAportesPatronales: (periodo) => api.post('/liquidaciones/recalcular-aportes-patronales', null, { params: { periodo } }),
   getAsistencia: (periodo, centro_costo_id) => api.get(`/liquidaciones/asistencia/${periodo}`, { params: centro_costo_id ? { centro_costo_id } : {} }),
   resumenDescuentos: (periodo) => api.get(`/liquidaciones/periodo/${periodo}/resumen-descuentos`),

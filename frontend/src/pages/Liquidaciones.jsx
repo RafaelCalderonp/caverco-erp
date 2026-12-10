@@ -841,6 +841,21 @@ export default function Liquidaciones() {
                   {recalculandoAportes ? 'Recalculando…' : `🔄 Recalcular aportes patronales de ${periodo}`}
                 </button>
                 {msgRecalculo && <span style={{fontSize:12}}>{msgRecalculo}</span>}
+                <button onClick={async e => {
+                    e.stopPropagation()
+                    const txt = prompt(`UF del período ${periodo} (ej. 41439,89). Actual: ${indicadores?.uf ?? '—'}`)
+                    if (!txt) return
+                    const v = Number(String(txt).replace(/\./g, '').replace(',', '.'))
+                    if (!(v > 0)) { alert('Valor de UF inválido'); return }
+                    try {
+                      const r = await liquidacionesApi.corregirUf(periodo, v)
+                      setIndicadores(ind => ({ ...ind, uf: r.data.uf })); setFuenteIndicadores(r.data.fuente)
+                      alert(`UF de ${periodo} corregida a ${r.data.uf}. Las liquidaciones ya emitidas de este período deben eliminarse y emitirse de nuevo para tomar la UF corregida.`)
+                    } catch (err) { alert(err.response?.data?.detail || 'No se pudo corregir la UF') }
+                  }}
+                  style={{fontSize:12,border:'1px solid #cbd5e1',borderRadius:4,padding:'4px 10px',background:'var(--bg)',cursor:'pointer',color:'var(--primary)'}}>
+                  ✏️ Corregir UF de {periodo}
+                </button>
               </div>
             )}
 

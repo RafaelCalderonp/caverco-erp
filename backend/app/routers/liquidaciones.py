@@ -244,6 +244,26 @@ async def obtener_indicadores_periodo(periodo: str, db: AsyncSession = Depends(g
     }
 
 
+class UfManualIn(BaseModel):
+    valor_uf: Decimal
+
+
+@router.patch("/indicadores/{periodo}/uf", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN"))])
+async def corregir_uf_periodo(periodo: str, body: UfManualIn, db: AsyncSession = Depends(get_db)):
+    """Corrige a mano la UF del período (la que usa Previred para convertir los
+    planes de Isapre en UF), cuando la obtenida automáticamente no coincide."""
+    if body.valor_uf <= 0:
+        raise HTTPException(400, "La UF debe ser mayor que cero")
+    await asegurar_indicadores(db, periodo)
+    val = await obtener_valor_periodo(db, periodo)
+    if val.cerrado:
+        raise HTTPException(400, "El período está cerrado; no se pueden modificar los indicadores.")
+    val.valor_uf = body.valor_uf
+    val.fuente = "MANUAL"
+    await db.flush()
+    return {"periodo": periodo, "uf": float(val.valor_uf), "fuente": val.fuente}
+
+
 @router.post("/indicadores/{periodo}/refrescar", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN", "RRHH"))])
 async def refrescar_indicadores_periodo(periodo: str, db: AsyncSession = Depends(get_db)):
     """Fuerza re-fetch desde Gael Cloud y actualiza el registro en BD (sin tocar períodos cerrados)."""
