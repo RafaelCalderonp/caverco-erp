@@ -136,11 +136,11 @@ export default function PostulacionPublica() {
             <input className="input" value={form.nombres} onChange={e => setCampo('nombres', e.target.value)} />
             {errores.nombres && <span style={{color:'red', fontSize:12}}>{errores.nombres}</span>}
           </Campo>
-          <Campo label="Apellido Paterno" required>
+          <Campo label="Primer Apellido" required>
             <input className="input" value={form.apellido_paterno} onChange={e => setCampo('apellido_paterno', e.target.value)} />
             {errores.apellido_paterno && <span style={{color:'red', fontSize:12}}>{errores.apellido_paterno}</span>}
           </Campo>
-          <Campo label="Apellido Materno">
+          <Campo label="Segundo Apellido">
             <input className="input" value={form.apellido_materno} onChange={e => setCampo('apellido_materno', e.target.value)} />
           </Campo>
           <Campo label="Nacionalidad">

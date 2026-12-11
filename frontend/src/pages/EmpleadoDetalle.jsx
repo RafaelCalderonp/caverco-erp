@@ -82,7 +82,7 @@ export default function EmpleadoDetalle() {
     setGuardando(true); setError('')
     try {
       if (!form.nombres.trim() || !form.apellido_paterno.trim()) {
-        setError('Nombres y apellido paterno son obligatorios')
+        setError('Nombres y primer apellido son obligatorios')
         setGuardando(false)
         return
       }
@@ -145,12 +145,12 @@ export default function EmpleadoDetalle() {
                 onChange={e => setForm(f => ({ ...f, nombres: e.target.value }))} />
             </div>
             <div className="form-group">
-              <label className="form-label">Apellido Paterno</label>
+              <label className="form-label">Primer Apellido</label>
               <input className="input" value={form.apellido_paterno}
                 onChange={e => setForm(f => ({ ...f, apellido_paterno: e.target.value }))} />
             </div>
             <div className="form-group">
-              <label className="form-label">Apellido Materno</label>
+              <label className="form-label">Segundo Apellido</label>
               <input className="input" value={form.apellido_materno}
                 onChange={e => setForm(f => ({ ...f, apellido_materno: e.target.value }))} />
             </div>

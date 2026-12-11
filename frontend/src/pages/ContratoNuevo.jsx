@@ -340,8 +340,8 @@ export default function ContratoNuevo() {
             <div className="form-grid">
               <Campo label="RUT" required>{inp('rut','text','Ej: 12.345.678-9', formatearRut)}</Campo>
               <Campo label="Nombres" required>{inp('nombres','text','Nombres completos')}</Campo>
-              <Campo label="Apellido Paterno" required>{inp('apellido_paterno')}</Campo>
-              <Campo label="Apellido Materno">{inp('apellido_materno')}</Campo>
+              <Campo label="Primer Apellido" required>{inp('apellido_paterno')}</Campo>
+              <Campo label="Segundo Apellido">{inp('apellido_materno')}</Campo>
               <Campo label="Fecha de Nacimiento">{inp('fecha_nacimiento','date')}</Campo>
               <Campo label="Género">
                 {sel('genero',[{value:'M',label:'Masculino'},{value:'F',label:'Femenino'},{value:'O',label:'Otro'}])}

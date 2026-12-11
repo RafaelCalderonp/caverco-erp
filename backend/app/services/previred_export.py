@@ -98,7 +98,7 @@ def _validar_empleado(emp: Empleado, liq: Liquidacion):
         if not rut_num.isdigit() or _dv_esperado(rut_num) != rut_dv:
             errores.append(f"RUT inválido para empleado {emp.id}: {emp.rut}")
     if not emp.apellido_paterno:
-        errores.append(f"empleado {emp.id} sin apellido paterno")
+        errores.append(f"empleado {emp.id} sin primer apellido")
     if not emp.nombres:
         errores.append(f"empleado {emp.id} sin nombres")
     if liq.total_imponible is None:

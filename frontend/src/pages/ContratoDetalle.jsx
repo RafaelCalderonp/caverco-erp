@@ -952,10 +952,10 @@ export default function ContratoDetalle() {
                   <Campo label="Nombres">
                     <input className="input" value={formContrato.nombres} disabled />
                   </Campo>
-                  <Campo label="Apellido Paterno">
+                  <Campo label="Primer Apellido">
                     <input className="input" value={formContrato.apellido_paterno} disabled />
                   </Campo>
-                  <Campo label="Apellido Materno">
+                  <Campo label="Segundo Apellido">
                     <input className="input" value={formContrato.apellido_materno} disabled />
                   </Campo>
                   <Campo label="Fecha de Nacimiento">
