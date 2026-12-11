@@ -198,6 +198,15 @@ export default function ContratoNuevo() {
     setSaving(true); setMsg('')
     try {
       if (idEmpleadoRecontratacion) {
+        const vig = (await contratosApi.list({ id_empleado: Number(idEmpleadoRecontratacion), estado: 'vigente' })).data || []
+        if (vig.length > 0) {
+          const lista = vig.map(c => `• ${c.numero_contrato || '#' + c.id} (desde ${c.fecha_inicio})`).join('\n')
+          if (!confirm(`Este trabajador ya tiene ${vig.length} contrato(s) vigente(s):\n${lista}\n\nSi el nuevo contrato reemplaza al anterior, primero finiquita o anula el anterior.\n¿Crear de todas formas el nuevo contrato?`)) {
+            enviandoRef.current = false
+            setSaving(false)
+            return
+          }
+        }
         const payload = {
           id_empleado: Number(idEmpleadoRecontratacion),
           id_tipo_contrato: Number(form.id_tipo_contrato),

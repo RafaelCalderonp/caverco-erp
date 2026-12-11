@@ -71,6 +71,11 @@ export default function Contratos() {
   const [tiposContrato, setTiposContrato] = useState([])
   const [obraResumen, setObraResumen]   = useState('')
   const [loading, setLoading]           = useState(true)
+  const [duplicados, setDuplicados]     = useState([])
+  const [verDuplicados, setVerDuplicados] = useState(false)
+  useEffect(() => {
+    contratosApi.duplicadosVigentes().then(r => setDuplicados(r.data || [])).catch(() => setDuplicados([]))
+  }, [])
 
   useEffect(() => {
     catalogosApi.centrosCosto().then(r => setCentrosCosto(r.data)).catch(() => {})
@@ -237,6 +242,34 @@ export default function Contratos() {
           <Link to="/contratos/nuevo" className="btn btn-primary">+ Nuevo Contrato</Link>
         </div>
       </div>
+      {duplicados.length > 0 && (
+        <div className="card" style={{background:'#fff7ed', border:'1px solid #fdba74', padding:'10px 14px', marginBottom:12}}>
+          <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer'}}
+            onClick={() => setVerDuplicados(v => !v)}>
+            <strong style={{color:'#c2410c', fontSize:13}}>
+              ⚠️ {duplicados.length} trabajador{duplicados.length > 1 ? 'es tienen' : ' tiene'} más de un contrato vigente — revisa cuál finiquitar o anular
+            </strong>
+            <span style={{fontSize:12, color:'#c2410c'}}>{verDuplicados ? '▲ Ocultar' : '▼ Ver'}</span>
+          </div>
+          {verDuplicados && (
+            <table style={{fontSize:12, marginTop:8, width:'100%'}}>
+              <tbody>
+                {duplicados.map(d => (
+                  <tr key={d.id_empleado} style={{borderTop:'1px solid #fed7aa'}}>
+                    <td style={{padding:'4px 6px', fontWeight:600}}>{d.nombre}</td>
+                    <td style={{padding:'4px 6px', color:'var(--gray-600)'}}>{d.rut}</td>
+                    <td style={{padding:'4px 6px'}}>
+                      {d.contratos.map((c, k) => (
+                        <span key={c.id}>{k > 0 && ' · '}<Link to={`/contratos/${c.id}`}>{c.numero_contrato || `#${c.id}`}</Link> <span style={{color:'var(--gray-500)'}}>(desde {c.fecha_inicio})</span></span>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       {tab === 'lista' && <>
       <div className="search-bar" style={{display:'flex', gap:10, flexWrap:'wrap'}}>

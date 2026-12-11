@@ -86,6 +86,30 @@ async def listar_contratos(
     return result.scalars().all()
 
 
+@router.get("/duplicados-vigentes")
+async def listar_duplicados_vigentes(id_empresa: Optional[int] = None, db: AsyncSession = Depends(get_db)):
+    """Trabajadores con más de un contrato en estado vigente, para revisarlos."""
+    query = select(Contrato).options(selectinload(Contrato.empleado)).where(Contrato.estado == "vigente")
+    if id_empresa is not None:
+        query = query.join(Empleado, Empleado.id == Contrato.id_empleado).where(Empleado.id_empresa == id_empresa)
+    contratos = (await db.execute(query.order_by(Contrato.fecha_inicio))).scalars().all()
+    por_emp: dict[int, list] = {}
+    for c in contratos:
+        por_emp.setdefault(c.id_empleado, []).append(c)
+    salida = []
+    for emp_id, cs in por_emp.items():
+        if len(cs) < 2:
+            continue
+        e = cs[0].empleado
+        salida.append({
+            "id_empleado": emp_id,
+            "nombre": f"{e.nombres} {e.apellido_paterno} {e.apellido_materno or ''}".strip() if e else f"#{emp_id}",
+            "rut": e.rut if e else None,
+            "contratos": [{"id": c.id, "numero_contrato": c.numero_contrato, "fecha_inicio": c.fecha_inicio.isoformat()} for c in cs],
+        })
+    return sorted(salida, key=lambda x: x["nombre"])
+
+
 async def _validar_consistencia_empresa(data: dict, db: AsyncSession) -> None:
     """Valida que obra/centro de costo/cargo del contrato pertenezcan a la misma empresa del empleado.
     Además aplica las reglas de negocio:

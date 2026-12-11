@@ -133,6 +133,7 @@ export const liquidacionesApi = {
 
 export const contratosApi = {
   list:        (params)        => api.get('/contratos', { params }),
+  duplicadosVigentes: (id_empresa) => api.get('/contratos/duplicados-vigentes', { params: id_empresa ? { id_empresa } : {} }),
   get:         (id)            => api.get(`/contratos/${id}`),
   getFull:     (id)            => api.get(`/contratos/${id}/full`),
   create:      (data)          => api.post('/contratos', data),
