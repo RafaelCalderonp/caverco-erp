@@ -59,6 +59,10 @@ _RUT_PAGADORA_POR_SALUD = {"01": "96572800-7", "02": "96856780-2", "03": "965025
                            "11": "76334370-7", "12": "71235700-2", "25": "79906120-1"}
 
 
+# Accidente del trabajo: paga la mutual de la empresa, o el ISL si no tiene (Tabla 20).
+_RUT_PAGADORA_POR_MUTUAL = {"01": "70360100-6", "02": "70285100-9", "03": "70015580-3", "00": "61533000-0"}
+
+
 def _uf_previred(valor) -> str:
     """Plan en UF con coma decimal, ej. 3,44 / 4,0241."""
     txt = f"{float(valor):.4f}".rstrip("0").rstrip(".")
@@ -207,6 +211,8 @@ def generar_csv_previred(
             rut_p, dv_p = "0", ""
             if m["codigo"] == "3" and _RUT_PAGADORA_POR_SALUD.get(cod_salud):
                 rut_p, dv_p = _RUT_PAGADORA_POR_SALUD[cod_salud].split("-")
+            elif m["codigo"] == "6":
+                rut_p, dv_p = _RUT_PAGADORA_POR_MUTUAL.get(cod_mutual, "61533000-0").split("-")
             return (m["codigo"], m["desde"].strftime("%d-%m-%Y"), m["hasta"].strftime("%d-%m-%Y"),
                     str(m.get("rima") or 0), rut_p, dv_p)
 

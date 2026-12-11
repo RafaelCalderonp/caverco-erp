@@ -107,13 +107,14 @@ function ExcelColumnFilter({ label, valores, seleccionados, onCambiarSeleccion, 
 const inpFiltroStyle = { fontSize: 10.5, padding: '3px 5px', boxSizing: 'border-box', border:'1px solid var(--gray-300)', borderRadius:4 }
 const popupItemStyle = { display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:12, padding:'3px 2px', borderRadius:3 }
 
-// Ciclo de estados al hacer clic: VERDE → ROJO → F (falta) → L (licencia) → PS (permiso sin goce) → PC (permiso con goce) → VERDE
-const CICLO = { VERDE: 'ROJO', ROJO: 'AUSENTE', AUSENTE: 'LICENCIA', LICENCIA: 'PERMISO', PERMISO: 'PERMISO_CG', PERMISO_CG: 'VERDE' }
+// Ciclo de estados al hacer clic: VERDE → ROJO → F (falta) → L (licencia) → A (accidente del trabajo) → PS (permiso sin goce) → PC (permiso con goce) → VERDE
+const CICLO = { VERDE: 'ROJO', ROJO: 'AUSENTE', AUSENTE: 'LICENCIA', LICENCIA: 'ACCIDENTE', ACCIDENTE: 'PERMISO', PERMISO: 'PERMISO_CG', PERMISO_CG: 'VERDE' }
 const TICK = {
   VERDE:    { icon: '✔', color: '#16a34a', bg: '#dcfce7' },
   ROJO:     { icon: '✔', color: '#dc2626', bg: '#fee2e2' },
   AUSENTE:  { icon: 'F', color: '#dc2626', bg: '#fee2e2' },
   LICENCIA: { icon: 'L', color: '#2563eb', bg: '#dbeafe' },
+  ACCIDENTE: { icon: 'A', color: '#ea580c', bg: '#ffedd5' },
   PERMISO:  { icon: 'PS', color: '#9333ea', bg: '#f3e8ff' },
   PERMISO_CG: { icon: 'PC', color: '#0d9488', bg: '#ccfbf1' },
 }
@@ -296,6 +297,7 @@ function RegistroAsistencia({ periodo, centrosCosto, centroCostoId, setCentroCos
             <span><span style={{color:'#dc2626',fontWeight:700}}>✔</span> Presente feriado/fin de semana</span>
             <span><span style={{color:'#dc2626',fontWeight:700}}>F</span> Falta</span>
             <span><span style={{color:'#2563eb',fontWeight:700}}>L</span> Licencia médica</span>
+            <span><span style={{color:'#ea580c',fontWeight:700}}>A</span> Accidente del trabajo</span>
             <span><span style={{color:'#9333ea',fontWeight:700}}>PS</span> Permiso sin goce</span>
             <span><span style={{color:'#0d9488',fontWeight:700}}>PC</span> Permiso con goce</span>
           </div>
@@ -486,7 +488,7 @@ export default function Liquidaciones() {
         // Licencia médica se excluye de días trabajados igual que Ausente:
         // esos días no los paga el empleador, va por subsidio/Isapre, así
         // que no deben formar parte del imponible base para AFP/AFC/etc.
-        const ausenteCount = emp.asistencia.filter(s => s === 'AUSENTE' || s === 'LICENCIA' || s === 'PERMISO').length
+        const ausenteCount = emp.asistencia.filter(s => ['AUSENTE', 'LICENCIA', 'ACCIDENTE', 'PERMISO'].includes(s)).length
         const dias = 30 - ausenteCount
         forms[emp.id] = {
           expanded: false,

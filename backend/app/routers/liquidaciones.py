@@ -784,7 +784,7 @@ async def exportar_previred(periodo: str, id_empresa: int, db: AsyncSession = De
     estados: dict[int, dict[int, str]] = {}
     for f in filas:
         estados.setdefault(f.id_empleado, {})[f.dia] = f.estado
-    COD_MOV = {"LICENCIA": "3", "PERMISO": "4", "AUSENTE": "11"}
+    COD_MOV = {"LICENCIA": "3", "ACCIDENTE": "6", "PERMISO": "4", "AUSENTE": "11"}
     tramos: dict[int, list[dict]] = {}
     for emp_id, por_dia in estados.items():
         actual = None
@@ -798,7 +798,7 @@ async def exportar_previred(periodo: str, id_empresa: int, db: AsyncSession = De
                     tramos.setdefault(emp_id, []).append(actual)
             elif est != "ROJO":
                 actual = None
-    con_licencia = [e for e, ts in tramos.items() if any(t["estado"] == "LICENCIA" for t in ts)]
+    con_licencia = [e for e, ts in tramos.items() if any(t["estado"] in ("LICENCIA", "ACCIDENTE") for t in ts)]
     ant = {l.id_empleado: l.total_imponible for l in (await db.execute(
         select(Liquidacion).where(Liquidacion.periodo == _periodo_anterior(periodo), Liquidacion.id_empleado.in_(con_licencia)))
     ).scalars().all()} if con_licencia else {}
@@ -806,7 +806,7 @@ async def exportar_previred(periodo: str, id_empresa: int, db: AsyncSession = De
         emp_id: [{
             "codigo": COD_MOV[t["estado"]],
             "desde": date(year, month, t["desde"]), "hasta": date(year, month, t["hasta"]),
-            "rima": int(round(float(ant.get(emp_id) or 0) / 30 * (t["hasta"] - t["desde"] + 1))) if t["estado"] == "LICENCIA" else 0,
+            "rima": int(round(float(ant.get(emp_id) or 0) / 30 * (t["hasta"] - t["desde"] + 1))) if t["estado"] in ("LICENCIA", "ACCIDENTE") else 0,
         } for t in ts]
         for emp_id, ts in tramos.items()
     }
@@ -1114,7 +1114,7 @@ async def recalcular_liquidacion(id: int, db: AsyncSession = Depends(get_db)):
         .where(RegistroAsistencia.periodo == liq.periodo, RegistroAsistencia.id_empleado == liq.id_empleado)
     )).scalars().all()
     if filas:
-        dias = max(0, 30 - sum(1 for e in filas if e in ("AUSENTE", "LICENCIA", "PERMISO")))
+        dias = max(0, 30 - sum(1 for e in filas if e in ("AUSENTE", "LICENCIA", "ACCIDENTE", "PERMISO")))
     factor = Decimal(dias) / Decimal(liq.dias_trabajados) if liq.dias_trabajados else Decimal(1)
     prop = lambda v: (Decimal(v or 0) * factor).quantize(Decimal("1"))
 
@@ -1330,8 +1330,8 @@ async def get_asistencia(
 @router.patch("/asistencia/{periodo}/celda", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN", "RRHH"))])
 async def patch_asistencia_celda(periodo: str, body: AsistenciaCeldaIn, db: AsyncSession = Depends(get_db)):
     """Actualiza el estado de una celda de asistencia."""
-    if body.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "PERMISO", "PERMISO_CG"):
-        raise HTTPException(400, "estado debe ser VERDE, ROJO, AUSENTE, LICENCIA, PERMISO o PERMISO_CG")
+    if body.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "ACCIDENTE", "PERMISO", "PERMISO_CG"):
+        raise HTTPException(400, "estado de asistencia no válido")
     row = (await db.execute(
         select(RegistroAsistencia)
         .where(RegistroAsistencia.periodo == periodo)
@@ -1361,7 +1361,7 @@ async def get_licencias_periodo(periodo: str, id_empresa: Optional[int] = Query(
 
     q = (
         select(RegistroAsistencia)
-        .where(RegistroAsistencia.periodo == periodo, RegistroAsistencia.estado == "LICENCIA")
+        .where(RegistroAsistencia.periodo == periodo, RegistroAsistencia.estado.in_(("LICENCIA", "ACCIDENTE")))
         .join(Empleado, Empleado.id == RegistroAsistencia.id_empleado)
     )
     if id_empresa:
@@ -1419,7 +1419,7 @@ async def guardar_asistencia_lote(periodo: str, body: AsistenciaGuardarIn, db: A
         )).scalars().all()
     }
     for celda in body.celdas:
-        if celda.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "PERMISO", "PERMISO_CG"):
+        if celda.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "ACCIDENTE", "PERMISO", "PERMISO_CG"):
             continue
         row = existentes.get((celda.id_empleado, celda.dia))
         if row:
