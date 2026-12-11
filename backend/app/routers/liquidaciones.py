@@ -735,8 +735,12 @@ async def resumen_descuentos(
         # Seguro Social (Expectativa de Vida) y Rentabilidad Protegida se
         # enteran vía Previred pero a un fondo colectivo único (no por AFP),
         # por eso Previred los reporta en una línea "Seguro Social" aparte.
-        monto_afp = (liq.descuento_afp or 0) + (liq.aporte_empleador_afp or 0)
-        _sumar(cc_codigo, cc_nombre, "AFP", afp_nombre or "Sin AFP", monto_afp)
+        # En Previred la AFC se entera junto con la AFP del trabajador.
+        afp_label = afp_nombre or "Sin AFP"
+        _sumar(cc_codigo, cc_nombre, "AFP", f"{afp_label}|1|{afp_label}", liq.descuento_afp or 0)
+        _sumar(cc_codigo, cc_nombre, "AFP", f"{afp_label}|2|Aporte Empleador AFP", liq.aporte_empleador_afp or 0)
+        _sumar(cc_codigo, cc_nombre, "AFP", f"{afp_label}|3|AFC Trabajador", liq.afc_trabajador or 0)
+        _sumar(cc_codigo, cc_nombre, "AFP", f"{afp_label}|4|AFC Empleador", liq.afc_empleador or 0)
         monto_seg_social = (liq.sis_empleador or 0) + (liq.seguro_social_empleador or 0) + (liq.rentabilidad_protegida_empleador or 0)
         _sumar(cc_codigo, cc_nombre, "SEGURO_SOCIAL", "Seguro Social", monto_seg_social)
         monto_salud = (liq.descuento_salud or 0) + (liq.adicional_salud or 0)
@@ -746,14 +750,12 @@ async def resumen_descuentos(
         if liq.apv:
             apv_institucion = (emp.apv_institucion if emp and emp.apv_institucion else None) or afp_nombre or "APV"
             _sumar(cc_codigo, cc_nombre, "APV", apv_institucion, liq.apv)
-        monto_afc = (liq.afc_trabajador or 0) + (liq.afc_empleador or 0)
-        _sumar(cc_codigo, cc_nombre, "AFC", "AFC Chile", monto_afc)
         _sumar(cc_codigo, cc_nombre, "SII", "Impuesto Único (SII)", liq.impuesto_unico)
         # Mutual: seguro de accidentes del trabajo, se paga aparte a la Mutualidad afiliada de la empresa
         _sumar(cc_codigo, cc_nombre, "MUTUAL", mutualidad_nombre, liq.mutual_empleador)
 
     por_institucion = [
-        ResumenInstitucionOut(**v) for v in sorted(
+        ResumenInstitucionOut(**{**v, "institucion": v["institucion"].split("|")[-1]}) for v in sorted(
             inst_totales.values(), key=lambda v: (v["cc_codigo"] or "", v["tipo"], v["institucion"])
         )
     ]

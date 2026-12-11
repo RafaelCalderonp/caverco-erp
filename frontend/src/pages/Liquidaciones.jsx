@@ -1177,7 +1177,7 @@ export default function Liquidaciones() {
                 const totalCC = filas.reduce((s, r) => s + Number(r.monto), 0)
                 const SECCIONES = [
                   ['SII', 'SII — Impuesto Único'], ['SEGURO_SOCIAL', 'Seguro Social'], ['AFP', 'AFP'],
-                  ['AFC', 'AFC (Seguro de Cesantía)'], ['SALUD', 'Isapre / Fonasa'], ['MUTUAL', 'Mutual'], ['APV', 'APV'],
+                  ['AFC', 'AFC'], ['SALUD', 'Isapre / Fonasa'], ['MUTUAL', 'Mutual'], ['APV', 'APV'],
                 ]
                 const conocidas = SECCIONES.map(([t]) => t)
                 const otras = [...new Set(filas.map(r => r.tipo).filter(t => !conocidas.includes(t)))].map(t => [t, t])
@@ -1206,7 +1206,7 @@ export default function Liquidaciones() {
                                 ))}
                                 <tr style={{background:'var(--gray-100)'}}>
                                   <td style={tdLiqStyle}></td>
-                                  <td style={{...tdLiqStyle, textAlign:'right', fontWeight:700}}>subTotal {fmt(sub)}</td>
+                                  <td style={{...tdLiqStyle, textAlign:'right', fontWeight:700}}>{tipo === 'AFP' ? 'Total AFP' : 'subTotal'} {fmt(sub)}</td>
                                 </tr>
                               </Fragment>
                             )
