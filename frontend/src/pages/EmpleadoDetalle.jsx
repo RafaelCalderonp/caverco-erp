@@ -308,6 +308,11 @@ export default function EmpleadoDetalle() {
           </h3>
           <Link to={`/contratos/nuevo?id_empleado=${emp.id}`} className="btn btn-outline btn-sm">+ Nuevo Contrato</Link>
         </div>
+        {(emp.contratos || []).filter(c => c.estado === 'vigente').length > 1 && (
+          <div style={{background:'#fff7ed', border:'1px solid #fdba74', borderRadius:6, padding:'8px 12px', marginBottom:8, color:'#c2410c', fontSize:13, fontWeight:600}}>
+            ⚠️ Este trabajador tiene {(emp.contratos || []).filter(c => c.estado === 'vigente').length} contratos vigentes a la vez. Revisa cuál corresponde y finiquita o anula los demás (en el detalle de cada contrato).
+          </div>
+        )}
         {(!emp.contratos || emp.contratos.length === 0)
           ? <p className="text-muted">Sin contratos registrados</p>
           : emp.contratos.map(c => (
