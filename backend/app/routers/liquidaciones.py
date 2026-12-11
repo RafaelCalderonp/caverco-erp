@@ -749,7 +749,11 @@ async def resumen_descuentos(
         # AFP (o en la institución que tenga registrada, ej. banco/seguros)
         if liq.apv:
             apv_institucion = (emp.apv_institucion if emp and emp.apv_institucion else None) or afp_nombre or "APV"
-            _sumar(cc_codigo, cc_nombre, "APV", apv_institucion, liq.apv)
+            if afp_nombre and apv_institucion.strip().lower() in (afp_nombre.lower(), f"afp {afp_nombre.lower()}"):
+                # APV en la misma AFP: Previred lo incluye en el total de esa AFP.
+                _sumar(cc_codigo, cc_nombre, "AFP", f"{afp_label}|5|APV", liq.apv)
+            else:
+                _sumar(cc_codigo, cc_nombre, "APV", apv_institucion, liq.apv)
         _sumar(cc_codigo, cc_nombre, "SII", "Impuesto Único (SII)", liq.impuesto_unico)
         # Mutual: seguro de accidentes del trabajo, se paga aparte a la Mutualidad afiliada de la empresa
         _sumar(cc_codigo, cc_nombre, "MUTUAL", mutualidad_nombre, liq.mutual_empleador)
