@@ -20,7 +20,7 @@ from app.models.rrhh import Empleado, ValorUfUtm, TramoImpuestoUnico, Contrato, 
 from sqlalchemy import delete
 from app.services.liquidaciones import IndicadoresPrevired, TRAMOS_IU_2026, calcular_tramos_desde_utm
 from app.services.previred import get_previred_service
-from app.services.uf_utm_oficial import uf_ultimo_dia, utm_del_mes, ultimo_dia
+from app.services.uf_utm_oficial import uf_ultimo_dia, utm_del_mes, ultimo_dia, previred_publica_periodo
 
 log = logging.getLogger(__name__)
 
@@ -172,6 +172,23 @@ async def verificar_uf_utm(db: AsyncSession, periodo: str) -> ValorUfUtm:
     oficial y las corrige si difieren. Lo ingresado a mano no se toca."""
     await asegurar_indicadores(db, periodo)
     val = await obtener_valor_periodo(db, periodo)
+    if (not val.uf_verificada or not val.utm_verificada) and val.fuente == "API_GATEWAY":
+        # 1° fuente: lo publicado por Previred para el período (vía Gael Cloud).
+        year, month = int(periodo[:4]), int(periodo[5:7])
+        datos = await get_previred_service().obtener_indicadores(year, month)
+        raw = datos.get("_raw")
+        uf_ok, utm_ok = previred_publica_periodo(raw, periodo)
+        if not (uf_ok and utm_ok):
+            log.warning("Previred %s: UF fin de mes=%s, UTM del mes=%s. Textos UF/UTM recibidos: %s",
+                        periodo, uf_ok, utm_ok,
+                        {k: v for k, v in (raw or {}).items() if "uf" in k.lower() or "utm" in k.lower()})
+        if uf_ok and not val.uf_verificada:
+            val.valor_uf, val.uf_verificada = datos["uf"], True
+        if utm_ok and not val.utm_verificada:
+            if datos["utm"] != val.valor_utm:
+                val.valor_utm = datos["utm"]
+                await _recalcular_tramos(db, periodo, datos["utm"])
+            val.utm_verificada = True
     if not val.uf_verificada:
         uf = await uf_ultimo_dia(periodo)
         if uf is not None:

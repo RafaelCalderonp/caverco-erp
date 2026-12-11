@@ -97,6 +97,7 @@ class PreviredService:
 
             result = self._parsear_indicadores(raw, f"{year}-{month:02d}")
             result["_fuente"] = "API_GATEWAY"
+            result["_raw"] = raw
             self._cache[key] = result
             log.info(f"Indicadores Previred {key} obtenidos OK desde Gael Cloud")
             return result
