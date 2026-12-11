@@ -53,6 +53,7 @@ export default function Empleados() {
   const [filtroEstado, setFiltroEstado] = useState('activos') // 'activos' | 'inactivos' | 'todos'
   const [loading, setLoading] = useState(true)
   const [orden, setOrden] = useState({ key: 'nombre', dir: 1 })
+  const [filtroCC, setFiltroCC] = useState('')
 
   const cargar = () => {
     setLoading(true)
@@ -73,15 +74,22 @@ export default function Empleados() {
     setOrden(o => o.key === key ? { key, dir: -o.dir } : { key, dir: 1 })
   }
 
+  const opcionesCC = useMemo(() => {
+    const m = new Map()
+    empleados.forEach(e => { if (e.centro_costo) m.set(String(e.centro_costo.id), e.centro_costo) })
+    return [...m.values()].sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)))
+  }, [empleados])
+
   const lista = useMemo(() => {
-    const r = [...empleados]
+    const r = empleados.filter(e => !filtroCC
+      || (filtroCC === 'SIN' ? !e.centro_costo : String(e.centro_costo?.id) === filtroCC))
     r.sort((a, b) => {
       const va = valorOrden(a, orden.key), vb = valorOrden(b, orden.key)
       const cmp = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb))
       return cmp * orden.dir
     })
     return r
-  }, [empleados, orden])
+  }, [empleados, orden, filtroCC])
 
   const desactivar = async (e) => {
     if (!confirm(`¿Desactivar a ${e.nombres} ${e.apellido_paterno}?`)) return
@@ -129,6 +137,12 @@ export default function Empleados() {
           <option value="activos">Activos</option>
           <option value="inactivos">Inactivos</option>
           <option value="todos">Todos</option>
+        </select>
+        <select className="input" style={{maxWidth:220}} value={filtroCC}
+          onChange={e => setFiltroCC(e.target.value)}>
+          <option value="">Todos los CC</option>
+          {opcionesCC.map(cc => <option key={cc.id} value={String(cc.id)}>{cc.codigo} — {cc.nombre}</option>)}
+          <option value="SIN">Sin CC</option>
         </select>
       </div>
 
