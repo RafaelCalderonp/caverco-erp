@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { liquidacionesApi, empleadosApi, catalogosApi, remuneracionesContabilidadApi } from '../services/api'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -1175,28 +1175,50 @@ export default function Liquidaciones() {
               ).map(([key, filas]) => {
                 const [cc_codigo, cc_nombre] = key.split('|')
                 const totalCC = filas.reduce((s, r) => s + Number(r.monto), 0)
+                const SECCIONES = [
+                  ['SII', 'SII — Impuesto Único'], ['SEGURO_SOCIAL', 'Seguro Social'], ['AFP', 'AFP'],
+                  ['AFC', 'AFC (Seguro de Cesantía)'], ['SALUD', 'Isapre / Fonasa'], ['MUTUAL', 'Mutual'], ['APV', 'APV'],
+                ]
+                const conocidas = SECCIONES.map(([t]) => t)
+                const otras = [...new Set(filas.map(r => r.tipo).filter(t => !conocidas.includes(t)))].map(t => [t, t])
+                const totalSII = filas.filter(r => r.tipo === 'SII').reduce((s, r) => s + Number(r.monto), 0)
+                const cabecera = { background:'#f59e0b', color:'#fff', fontWeight:700, padding:'6px 10px' }
                 return (
                   <div key={key} className="card" style={{padding:0, marginBottom:16}}>
                     <div style={{padding:'10px 14px', fontWeight:600, fontSize:13, borderBottom:'1px solid var(--gray-100)'}}>
                       {cc_codigo} {cc_nombre && `— ${cc_nombre}`}
                     </div>
                     <div className="table-wrap">
-                      <table style={{fontSize:12}}>
-                        <thead>
-                          <tr><th style={thLiqStyle}>Tipo</th><th style={thLiqStyle}>Institución</th><th style={{...thLiqStyle, textAlign:'right'}}>Monto</th></tr>
-                        </thead>
+                      <table style={{fontSize:12, width:'100%'}}>
                         <tbody>
-                          {filas.map((r, i) => (
-                            <tr key={i}>
-                              <td style={tdLiqStyle}>{r.tipo}</td>
-                              <td style={tdLiqStyle}>{r.institucion}</td>
-                              <td style={{...tdLiqStyle, textAlign:'right'}}>{fmt(r.monto)}</td>
-                            </tr>
-                          ))}
+                          {[...SECCIONES, ...otras].map(([tipo, titulo]) => {
+                            const filasTipo = filas.filter(r => r.tipo === tipo && Number(r.monto) !== 0)
+                            if (!filasTipo.length) return null
+                            const sub = filasTipo.reduce((s, r) => s + Number(r.monto), 0)
+                            return (
+                              <Fragment key={tipo}>
+                                <tr><td style={cabecera}>{titulo}</td><td style={{...cabecera, textAlign:'right'}}>Total a Pagar</td></tr>
+                                {filasTipo.map((r, i) => (
+                                  <tr key={i}>
+                                    <td style={tdLiqStyle}>{r.institucion}</td>
+                                    <td style={{...tdLiqStyle, textAlign:'right'}}>{fmt(r.monto)}</td>
+                                  </tr>
+                                ))}
+                                <tr style={{background:'var(--gray-100)'}}>
+                                  <td style={tdLiqStyle}></td>
+                                  <td style={{...tdLiqStyle, textAlign:'right', fontWeight:700}}>subTotal {fmt(sub)}</td>
+                                </tr>
+                              </Fragment>
+                            )
+                          })}
                         </tbody>
                         <tfoot>
                           <tr style={{fontWeight:700, borderTop:'1px solid var(--gray-300)'}}>
-                            <td colSpan={2} style={{...tdLiqStyle, textAlign:'right'}}>Total {cc_codigo}</td>
+                            <td style={{...tdLiqStyle, textAlign:'right'}}>Total a pagar Previred {cc_codigo}</td>
+                            <td style={{...tdLiqStyle, textAlign:'right'}}>{fmt(totalCC - totalSII)}</td>
+                          </tr>
+                          <tr style={{fontWeight:700}}>
+                            <td style={{...tdLiqStyle, textAlign:'right'}}>Total {cc_codigo} (Previred + SII)</td>
                             <td style={{...tdLiqStyle, textAlign:'right'}}>{fmt(totalCC)}</td>
                           </tr>
                         </tfoot>
