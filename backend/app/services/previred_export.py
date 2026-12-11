@@ -125,6 +125,19 @@ def generar_csv_previred(
         afc_trab = int(liq.afc_trabajador or 0)
         afc_emp  = int(liq.afc_empleador or 0)
 
+        # ── APVI (Ahorro Previsional Voluntario Individual) ─────────────────
+        # Solo se informa automáticamente cuando el APV se deposita en la misma
+        # AFP del trabajador. Código de institución: el de la AFP a 3 dígitos
+        # (Tabla N°11). Forma de pago "1" = directa (la entera el empleador).
+        # Verificar contra el manual de Previred antes de usar en producción.
+        apv_monto = int(getattr(liq, "apv", 0) or 0)
+        apv_inst = (getattr(emp, "apv_institucion", None) or "").strip().lower()
+        afp_nom = (emp.afp_rel.nombre if emp.afp_rel else "").lower()
+        apv_misma_afp = apv_monto > 0 and (not apv_inst or apv_inst in (afp_nom, f"afp {afp_nom}"))
+        apvi_codigo = afp_codigo.zfill(3) if apv_misma_afp and afp_codigo != "00" else "000"
+        apvi_forma  = "1" if apv_misma_afp else "0"
+        apvi_monto  = str(apv_monto) if apv_misma_afp else "0"
+
         # ── Datos generales ─────────────────────────────────────────────────
         sexo        = (emp.genero or "M").upper()[:1]
         if sexo not in ("M", "F"):
@@ -184,10 +197,10 @@ def generar_csv_previred(
             "0",               # 39 Cotización Trabajo Pesado
 
             # 3-APVI
-            "000",             # 40 Código Institución APVI
+            apvi_codigo,       # 40 Código Institución APVI
             "",                # 41 N° Contrato APVI
-            "0",               # 42 Forma Pago APVI
-            "0",               # 43 Cotización APVI
+            apvi_forma,        # 42 Forma Pago APVI
+            apvi_monto,        # 43 Cotización APVI
             "0",               # 44 Depósitos Convenidos
 
             # 4-APVC
