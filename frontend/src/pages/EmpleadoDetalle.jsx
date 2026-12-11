@@ -21,10 +21,12 @@ export default function EmpleadoDetalle() {
       .catch(err => setErrorCarga(err.response?.data?.detail || 'No se pudo cargar el trabajador'))
   }
 
+  const [tiposContrato, setTiposContrato] = useState([])
   useEffect(() => {
     cargar()
     catalogosApi.afp().then(r => setAfps(r.data)).catch(() => {})
     catalogosApi.isapre().then(r => setIsapres(r.data)).catch(() => {})
+    catalogosApi.tiposContrato().then(r => setTiposContrato(r.data)).catch(() => {})
     departamentosApi.list().then(r => setDepartamentos(r.data)).catch(() => {})
   }, [id])
 
@@ -312,7 +314,9 @@ export default function EmpleadoDetalle() {
             <Link key={c.id} to={`/contratos/${c.id}`} style={{display:'block', padding:'8px 0', borderBottom:'1px solid var(--gray-100)'}}>
               <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
                 <span>
-                  Contrato {c.numero_contrato || `#${c.id}`} — Desde {c.fecha_inicio}
+                  Contrato {c.numero_contrato || `#${c.id}`}
+                  {tiposContrato.find(t => t.id === c.id_tipo_contrato) && <> · {tiposContrato.find(t => t.id === c.id_tipo_contrato).nombre}</>}
+                  {' '}— Desde {c.fecha_inicio}
                   {' '}<span className={`badge ${c.estado === 'vigente' ? 'badge-green' : 'badge-gray'}`}>{c.estado}</span>
                   {c.n_anexos > 0 && <span className="badge badge-gray" style={{marginLeft:6}}>{c.n_anexos} anexo{c.n_anexos > 1 ? 's' : ''}</span>}
                 </span>

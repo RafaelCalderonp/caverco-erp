@@ -260,6 +260,7 @@ class ContratoResumenOut(BaseModel):
     fecha_termino_pactada: Optional[date] = None
     fecha_termino_real: Optional[date] = None
     estado: str
+    id_tipo_contrato: Optional[int] = None
     sueldo_bruto: Decimal
     colacion: Decimal = Decimal("0")
     movilizacion: Decimal = Decimal("0")
