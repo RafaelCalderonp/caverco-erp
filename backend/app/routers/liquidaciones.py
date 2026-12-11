@@ -771,8 +771,30 @@ async def resumen_descuentos(
 async def exportar_previred(periodo: str, id_empresa: int, db: AsyncSession = Depends(get_db)):
     liquidaciones, empleados_por_id = await _liquidaciones_y_empleados(periodo, id_empresa, db)
     empresa = await db.get(Empresa, id_empresa)
+
+    # Licencias médicas del período (días "L" del Registro de Asistencia) y RIMA:
+    # renta imponible del mes anterior proporcional a los días con licencia.
+    year, month = int(periodo[:4]), int(periodo[5:7])
+    ids = [l.id_empleado for l in liquidaciones]
+    filas = (await db.execute(
+        select(RegistroAsistencia).where(
+            RegistroAsistencia.periodo == periodo, RegistroAsistencia.estado == "LICENCIA",
+            RegistroAsistencia.id_empleado.in_(ids))
+    )).scalars().all()
+    dias_lic: dict[int, list[int]] = {}
+    for f in filas:
+        dias_lic.setdefault(f.id_empleado, []).append(f.dia)
+    ant = {l.id_empleado: l.total_imponible for l in (await db.execute(
+        select(Liquidacion).where(Liquidacion.periodo == _periodo_anterior(periodo), Liquidacion.id_empleado.in_(list(dias_lic))))
+    ).scalars().all()} if dias_lic else {}
+    licencias = {}
+    for emp_id, dias in dias_lic.items():
+        dias.sort()
+        rima = int(round(float(ant.get(emp_id) or 0) / 30 * len(dias)))
+        licencias[emp_id] = {"desde": date(year, month, dias[0]), "hasta": date(year, month, dias[-1]), "rima": rima}
+
     try:
-        contenido = generar_csv_previred(liquidaciones, empleados_por_id, empresa=empresa)
+        contenido = generar_csv_previred(liquidaciones, empleados_por_id, empresa=empresa, licencias=licencias)
     except ValueError as e:
         raise HTTPException(422, str(e))
     return Response(

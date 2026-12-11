@@ -53,6 +53,12 @@ def _codigo_por_nombre(tabla: dict, nombre: str | None, defecto: str) -> str:
     return defecto
 
 
+# Tabla N°20: RUT de la entidad pagadora del subsidio, por código de salud.
+_RUT_PAGADORA_POR_SALUD = {"01": "96572800-7", "02": "96856780-2", "03": "96502530-8", "04": "76296619-0",
+                           "05": "96501450-0", "28": "96936100-0", "07": "61603000-0", "10": "96504160-5",
+                           "11": "76334370-7", "12": "71235700-2", "25": "79906120-1"}
+
+
 def _uf_previred(valor) -> str:
     """Plan en UF con coma decimal, ej. 3,44 / 4,0241."""
     txt = f"{float(valor):.4f}".rstrip("0").rstrip(".")
@@ -122,6 +128,7 @@ def generar_csv_previred(
     empleados_por_id: dict[int, Empleado],
     centro_costo_por_emp: dict[int, str] | None = None,
     empresa=None,
+    licencias: dict | None = None,
 ) -> str:
     """
     Genera el TXT de 105 campos según formato Largo Variable por Separador v58.
@@ -190,6 +197,16 @@ def generar_csv_previred(
         expectativa = int(getattr(liq, "seguro_social_empleador", 0) or 0)
         rent_prot   = int(getattr(liq, "rentabilidad_protegida_empleador", 0) or 0)
 
+        # ── Licencia médica (movimiento de personal 3 = Subsidios) ─────────
+        lic = (licencias or {}).get(emp.id)
+        mov_codigo = "3" if lic else "0"
+        mov_desde  = lic["desde"].strftime("%d-%m-%Y") if lic else ""
+        mov_hasta  = lic["hasta"].strftime("%d-%m-%Y") if lic else ""
+        rima       = str(lic["rima"]) if lic else "0"
+        rut_pag, dv_pag = ("0", "")
+        if lic and _RUT_PAGADORA_POR_SALUD.get(cod_salud):
+            rut_pag, dv_pag = _RUT_PAGADORA_POR_SALUD[cod_salud].split("-")
+
         # ── Datos generales ─────────────────────────────────────────────────
         sexo        = (emp.genero or "M").upper()[:1]
         if sexo not in ("M", "F"):
@@ -220,9 +237,9 @@ def generar_csv_previred(
             "0",               # 12 Tipo Trabajador (0=Activo no pensionado)
             str(dias),         # 13 Días Trabajados
             "00",              # 14 Tipo de Línea (00=Línea Principal)
-            "0",               # 15 Código Movimiento Personal (0=Sin Movimiento)
-            "",                # 16 Fecha Desde (blank sin movimiento)
-            "",                # 17 Fecha Hasta (blank sin movimiento)
+            mov_codigo,        # 15 Código Movimiento Personal (0=Sin Movimiento, 3=Subsidios)
+            mov_desde,         # 16 Fecha Desde (dd-mm-aaaa)
+            mov_hasta,         # 17 Fecha Hasta (dd-mm-aaaa)
             tramo_af,          # 18 Tramo Asignación Familiar
             str(n_cargas),     # 19 N° Cargas Simples
             "0",               # 20 N° Cargas Maternales
@@ -311,7 +328,7 @@ def generar_csv_previred(
             "0",               # 89 Otros Descuentos CCAF
             "0",               # 90 Cotización no afiliado Isapre (CCAF)
             "0",               # 91 Descuento Cargas Familiares CCAF
-            "0",               # 92 RIMA (licencias: aún no se informa automáticamente)
+            rima,              # 92 RIMA proporcional a los días con licencia
             "1",               # 93 Tipo de Jornada (1=Completa, 2=Parcial)
             str(expectativa),  # 94 Cotización Expectativa de Vida
             str(rent_prot),    # 95 Cotización Rentabilidad Protegida
@@ -328,8 +345,8 @@ def generar_csv_previred(
             str(afc_emp),      # 102 Aporte Empleador Seguro Cesantía
 
             # 11-Pagador Subsidios
-            "0",               # 103 RUT Pagadora Subsidio
-            "",                # 104 DV Pagadora Subsidio
+            rut_pag,           # 103 RUT Pagadora Subsidio (Tabla 20)
+            dv_pag,            # 104 DV Pagadora Subsidio
 
             # 12-Centro de Costos
             cc_codigo,         # 105 Centro de Costos
