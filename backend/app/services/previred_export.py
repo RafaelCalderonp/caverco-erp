@@ -1,6 +1,7 @@
 """
 Caverco ERP — Generador de archivo Previred
-Formato Estándar Largo Variable por Separador (versión 58, abril 2022).
+Formato Estándar Largo Variable por Separador (vigente con reforma previsional,
+campos 92-95: RIMA, Tipo de Jornada, Expectativa de Vida, Rentabilidad Protegida).
 105 campos separados por ';', un registro por trabajador.
 """
 from io import StringIO
@@ -21,6 +22,42 @@ _ISAPRE_CODIGO = {
     12: "12", 25: "25",
 }
 _COD_FONASA = "07"
+
+import unicodedata
+
+
+def _norm(txt: str | None) -> str:
+    t = unicodedata.normalize("NFKD", (txt or "").lower())
+    return "".join(c for c in t if c.isalnum())
+
+
+# Códigos oficiales Previred por NOMBRE (los códigos internos del ERP no
+# coinciden con los de Previred). Tabla N°10 AFP, N°16 Salud, N°19 Mutual.
+_AFP_POR_NOMBRE = {"cuprum": "03", "habitat": "05", "provida": "08", "planvital": "29",
+                   "capital": "33", "modelo": "34", "uno": "35"}
+_SALUD_POR_NOMBRE = {"banmedica": "01", "consalud": "02", "vidatres": "03", "colmena": "04",
+                     "cruzblanca": "05", "fonasa": "07", "nuevamasvida": "10", "isalud": "11",
+                     "fundacion": "12", "cruzdelnorte": "25", "esencial": "28"}
+_MUTUAL_POR_NOMBRE = {"achs": "01", "asociacionchilenadeseguridad": "01",
+                      "mutual": "02", "mutualdeseguridad": "02", "mutualdeseguridadcchc": "02",
+                      "ist": "03", "institutodeseguridaddeltrabajo": "03", "institutodeseguridaddeltrabajoist": "03"}
+
+
+def _codigo_por_nombre(tabla: dict, nombre: str | None, defecto: str) -> str:
+    n = _norm(nombre).removeprefix("afp").removeprefix("isapre")
+    if n in tabla:
+        return tabla[n]
+    for clave, cod in tabla.items():
+        if clave in n:
+            return cod
+    return defecto
+
+
+def _uf_previred(valor) -> str:
+    """Plan en UF con coma decimal, ej. 3,44 / 4,0241."""
+    txt = f"{float(valor):.4f}".rstrip("0").rstrip(".")
+    return txt.replace(".", ",") if "." in txt else txt + ",00"
+
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -84,6 +121,7 @@ def generar_csv_previred(
     liquidaciones: list[Liquidacion],
     empleados_por_id: dict[int, Empleado],
     centro_costo_por_emp: dict[int, str] | None = None,
+    empresa=None,
 ) -> str:
     """
     Genera el TXT de 105 campos según formato Largo Variable por Separador v58.
@@ -104,7 +142,7 @@ def generar_csv_previred(
         rut_num, rut_dv = _split_rut(emp.rut)
 
         # ── Datos AFP ───────────────────────────────────────────────────────
-        afp_codigo  = _AFP_CODIGO.get(emp.afp_rel.codigo if emp.afp_rel else 0, "00")
+        afp_codigo  = _codigo_por_nombre(_AFP_POR_NOMBRE, emp.afp_rel.nombre, "00") if emp.afp_rel else "00"
         renta_imp   = int(liq.total_imponible or 0)
         cot_afp     = int(liq.descuento_afp or 0)
         sis         = int(liq.sis_empleador or 0)
@@ -112,8 +150,12 @@ def generar_csv_previred(
 
         # ── Datos salud ─────────────────────────────────────────────────────
         es_fonasa   = emp.isapre_rel.es_fonasa if emp.isapre_rel else True
-        cod_salud   = _COD_FONASA if es_fonasa else _ISAPRE_CODIGO.get(
-                          emp.isapre_rel.codigo if emp.isapre_rel else 0, "00")
+        cod_salud   = _COD_FONASA if es_fonasa else _codigo_por_nombre(
+                          _SALUD_POR_NOMBRE, emp.isapre_rel.nombre if emp.isapre_rel else "", "00")
+        plan_uf     = getattr(emp, "valor_isapre_uf", None) or 0
+        moneda_plan = "2" if (not es_fonasa and float(plan_uf) > 0) else "1"
+        cot_pactada = _uf_previred(plan_uf) if moneda_plan == "2" else "0"
+        ri_ips      = renta_imp if es_fonasa else 0   # campo 64: base de Fonasa / ISL
 
         cot_fonasa  = int(liq.descuento_salud or 0) if es_fonasa else 0
         ri_isapre   = renta_imp if not es_fonasa else 0
@@ -137,6 +179,16 @@ def generar_csv_previred(
         apvi_codigo = afp_codigo.zfill(3) if apv_misma_afp and afp_codigo != "00" else "000"
         apvi_forma  = "1" if apv_misma_afp else "0"
         apvi_monto  = str(apv_monto) if apv_misma_afp else "0"
+
+        # ── Mutual (empresa) y aportes de la reforma ───────────────────────
+        cod_mutual  = _codigo_por_nombre(_MUTUAL_POR_NOMBRE, getattr(empresa, "mutualidad", None), "00") if empresa else "00"
+        mutual_monto = int(getattr(liq, "mutual_empleador", 0) or 0)
+        ri_mutual   = renta_imp if cod_mutual != "00" else 0
+        cot_isl     = mutual_monto if cod_mutual == "00" else 0
+        if cot_isl and not ri_ips:
+            ri_ips = renta_imp
+        expectativa = int(getattr(liq, "seguro_social_empleador", 0) or 0)
+        rent_prot   = int(getattr(liq, "rentabilidad_protegida_empleador", 0) or 0)
 
         # ── Datos generales ─────────────────────────────────────────────────
         sexo        = (emp.genero or "M").upper()[:1]
@@ -227,14 +279,14 @@ def generar_csv_previred(
             # 6-IPS/ISL/Fonasa
             "0000",            # 62 Código EX-Caja Régimen (no IPS)
             "00,00",           # 63 Tasa Cotización Ex-Caja
-            "0",               # 64 Renta Imponible IPS
+            str(ri_ips),       # 64 Renta Imponible IPS / ISL / Fonasa
             "0",               # 65 Cotización Obligatoria IPS
             "0",               # 66 Renta Imponible Desahucio
             "0",               # 67 Código Ex-Caja Régimen Desahucio
             "00,00",           # 68 Tasa Cotización Desahucio
             "0",               # 69 Cotización Desahucio
             str(cot_fonasa),   # 70 Cotización Fonasa (7% renta si Fonasa, 0 si Isapre)
-            "0",               # 71 Cotización Acc. Trabajo ISL (0 si tiene mutual externa)
+            str(cot_isl),      # 71 Cotización Acc. Trabajo ISL (0 si tiene mutual externa)
             "0",               # 72 Bonificación Ley 15.386
             "0",               # 73 Descuento Cargas Familiares IPS
             "0",               # 74 Bonos Gobierno
@@ -243,8 +295,8 @@ def generar_csv_previred(
             cod_salud,         # 75 Código Institución Salud
             "",                # 76 N° FUN
             str(ri_isapre),    # 77 Renta Imponible Isapre
-            "1" if not es_fonasa else "1",  # 78 Moneda plan (1=pesos)
-            "0",               # 79 Cotización Pactada
+            moneda_plan,       # 78 Moneda plan pactado (1=pesos, 2=UF)
+            cot_pactada,       # 79 Cotización Pactada (UF con coma, ej. 3,44)
             str(cot_isapre),   # 80 Cotización Obligatoria Isapre
             str(cot_adic),     # 81 Cotización Adicional Voluntaria
             "0",               # 82 Monto GES
@@ -259,15 +311,15 @@ def generar_csv_previred(
             "0",               # 89 Otros Descuentos CCAF
             "0",               # 90 Cotización no afiliado Isapre (CCAF)
             "0",               # 91 Descuento Cargas Familiares CCAF
-            "0",               # 92 Otros Descuentos CCAF1
-            "0",               # 93 Otros Descuentos CCAF2
-            "0",               # 94 Bonos Gobierno CCAF
-            "",                # 95 Código Sucursal CCAF
+            "0",               # 92 RIMA (licencias: aún no se informa automáticamente)
+            "1",               # 93 Tipo de Jornada (1=Completa, 2=Parcial)
+            str(expectativa),  # 94 Cotización Expectativa de Vida
+            str(rent_prot),    # 95 Cotización Rentabilidad Protegida
 
             # 9-Mutualidad (sin mutual — ISL queda en 0 también salvo config empresa)
-            "0",               # 96 Código Mutual
-            "0",               # 97 Renta Imponible Mutual
-            "0",               # 98 Cotización Accidente Trabajo Mutual
+            cod_mutual,        # 96 Código Mutual
+            str(ri_mutual),    # 97 Renta Imponible Mutual
+            str(mutual_monto if cod_mutual != "00" else 0),  # 98 Cotización Accidente Trabajo Mutual
             "0",               # 99 Sucursal pago Mutual
 
             # 10-AFC

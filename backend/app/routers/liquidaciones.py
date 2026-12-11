@@ -770,8 +770,9 @@ async def resumen_descuentos(
 @router.get("/periodo/{periodo}/export/previred")
 async def exportar_previred(periodo: str, id_empresa: int, db: AsyncSession = Depends(get_db)):
     liquidaciones, empleados_por_id = await _liquidaciones_y_empleados(periodo, id_empresa, db)
+    empresa = await db.get(Empresa, id_empresa)
     try:
-        contenido = generar_csv_previred(liquidaciones, empleados_por_id)
+        contenido = generar_csv_previred(liquidaciones, empleados_por_id, empresa=empresa)
     except ValueError as e:
         raise HTTPException(422, str(e))
     return Response(
