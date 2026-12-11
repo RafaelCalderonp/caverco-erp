@@ -1330,8 +1330,8 @@ async def get_asistencia(
 @router.patch("/asistencia/{periodo}/celda", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN", "RRHH"))])
 async def patch_asistencia_celda(periodo: str, body: AsistenciaCeldaIn, db: AsyncSession = Depends(get_db)):
     """Actualiza el estado de una celda de asistencia."""
-    if body.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "PERMISO"):
-        raise HTTPException(400, "estado debe ser VERDE, ROJO, AUSENTE, LICENCIA o PERMISO")
+    if body.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "PERMISO", "PERMISO_CG"):
+        raise HTTPException(400, "estado debe ser VERDE, ROJO, AUSENTE, LICENCIA, PERMISO o PERMISO_CG")
     row = (await db.execute(
         select(RegistroAsistencia)
         .where(RegistroAsistencia.periodo == periodo)
@@ -1419,7 +1419,7 @@ async def guardar_asistencia_lote(periodo: str, body: AsistenciaGuardarIn, db: A
         )).scalars().all()
     }
     for celda in body.celdas:
-        if celda.estado not in ("VERDE", "ROJO", "AUSENTE"):
+        if celda.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "PERMISO", "PERMISO_CG"):
             continue
         row = existentes.get((celda.id_empleado, celda.dia))
         if row:

@@ -107,14 +107,15 @@ function ExcelColumnFilter({ label, valores, seleccionados, onCambiarSeleccion, 
 const inpFiltroStyle = { fontSize: 10.5, padding: '3px 5px', boxSizing: 'border-box', border:'1px solid var(--gray-300)', borderRadius:4 }
 const popupItemStyle = { display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:12, padding:'3px 2px', borderRadius:3 }
 
-// Ciclo de estados al hacer clic: VERDE → ROJO → AUSENTE → LICENCIA → PERMISO → VERDE
-const CICLO = { VERDE: 'ROJO', ROJO: 'AUSENTE', AUSENTE: 'LICENCIA', LICENCIA: 'PERMISO', PERMISO: 'VERDE' }
+// Ciclo de estados al hacer clic: VERDE → ROJO → F (falta) → L (licencia) → PS (permiso sin goce) → PC (permiso con goce) → VERDE
+const CICLO = { VERDE: 'ROJO', ROJO: 'AUSENTE', AUSENTE: 'LICENCIA', LICENCIA: 'PERMISO', PERMISO: 'PERMISO_CG', PERMISO_CG: 'VERDE' }
 const TICK = {
   VERDE:    { icon: '✔', color: '#16a34a', bg: '#dcfce7' },
   ROJO:     { icon: '✔', color: '#dc2626', bg: '#fee2e2' },
-  AUSENTE:  { icon: '✖', color: '#dc2626', bg: '#fee2e2' },
+  AUSENTE:  { icon: 'F', color: '#dc2626', bg: '#fee2e2' },
   LICENCIA: { icon: 'L', color: '#2563eb', bg: '#dbeafe' },
-  PERMISO:  { icon: 'P', color: '#9333ea', bg: '#f3e8ff' },
+  PERMISO:  { icon: 'PS', color: '#9333ea', bg: '#f3e8ff' },
+  PERMISO_CG: { icon: 'PC', color: '#0d9488', bg: '#ccfbf1' },
 }
 
 // Nombres de mes abreviados en español
@@ -279,7 +280,7 @@ function RegistroAsistencia({ periodo, centrosCosto, centroCostoId, setCentroCos
                             borderLeft:'1px solid #f1f5f9',
                             background: asistData.tipo_dia[diaIdx]==='INHABIL' ? '#fff8f8' : 'transparent'}}>
                           <span style={{display:'inline-flex',alignItems:'center',justifyContent:'center',
-                            width:22,height:22,borderRadius:4,background:s.bg,color:s.color,fontSize:12,fontWeight:700,
+                            width:22,height:22,borderRadius:4,background:s.bg,color:s.color,fontSize:s.icon.length > 1 ? 9 : 12,fontWeight:700,
                             border:`${changed?2:1}px solid ${changed?s.color:s.color+'40'}`
                           }}>{s.icon}</span>
                         </td>
@@ -293,9 +294,10 @@ function RegistroAsistencia({ periodo, centrosCosto, centroCostoId, setCentroCos
           <div style={{display:'flex',gap:16,padding:'8px 12px',fontSize:11,color:'var(--gray-500)',borderTop:'1px solid #f1f5f9'}}>
             <span><span style={{color:'#16a34a',fontWeight:700}}>✔</span> Presente hábil</span>
             <span><span style={{color:'#dc2626',fontWeight:700}}>✔</span> Presente feriado/fin de semana</span>
-            <span><span style={{color:'#dc2626',fontWeight:700}}>✖</span> Ausente</span>
+            <span><span style={{color:'#dc2626',fontWeight:700}}>F</span> Falta</span>
             <span><span style={{color:'#2563eb',fontWeight:700}}>L</span> Licencia médica</span>
-            <span><span style={{color:'#9333ea',fontWeight:700}}>P</span> Permiso sin goce</span>
+            <span><span style={{color:'#9333ea',fontWeight:700}}>PS</span> Permiso sin goce</span>
+            <span><span style={{color:'#0d9488',fontWeight:700}}>PC</span> Permiso con goce</span>
           </div>
         </div>
       )}
