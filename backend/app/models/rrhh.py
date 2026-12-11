@@ -147,6 +147,7 @@ class Empleado(Base):
     valor_isapre_uf   = Column(Numeric(8,4), default=Decimal("0"))
     n_cargas          = Column(SmallInteger, default=0)
     apv_monto         = Column(Numeric(12,2), default=Decimal("0"))  # Ahorro Previsional Voluntario, Régimen B
+    apv_regimen       = Column(CHAR(1), nullable=False, default="B")  # A: bonificación fiscal; B: rebaja base tributaria
     apv_institucion   = Column(String(80))  # AFP / banco / seguros / AGF donde se deposita; vacío = misma AFP
     banco             = Column(String(60))
     tipo_cuenta       = Column(String(30))

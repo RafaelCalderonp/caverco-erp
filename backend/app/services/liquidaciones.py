@@ -239,7 +239,8 @@ class EntradaLiquidacion:
     anticipo:         Decimal = Decimal("0")
     prestamo:         Decimal = Decimal("0")
     otros_descuentos: Decimal = Decimal("0")
-    apv:              Decimal = Decimal("0")   # Ahorro Previsional Voluntario, Régimen B (rebaja base tributaria)
+    apv:              Decimal = Decimal("0")   # Ahorro Previsional Voluntario
+    apv_regimen:      str     = "B"            # B: rebaja base tributaria; A: no la rebaja (bonificación fiscal)
 
 
 @dataclass
@@ -327,7 +328,8 @@ def calcular_liquidacion(
     seg_ces = _r(total_imp * ind.afc_trabajador_tasa)
 
     # 8. Base tributaria (el APV Régimen B rebaja la base antes del impuesto)
-    base_trib = _r(total_imp - desc_afp - desc_salud - adic_salud - seg_ces - e.apv)
+    apv_rebaja = e.apv if (e.apv_regimen or "B").upper() == "B" else Decimal("0")
+    base_trib = _r(total_imp - desc_afp - desc_salud - adic_salud - seg_ces - apv_rebaja)
 
     # 9. Impuesto Único
     imp_unico = calcular_impuesto_unico(base_trib, ind.tramos_iu)

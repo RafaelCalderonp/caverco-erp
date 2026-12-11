@@ -194,6 +194,7 @@ def _build_entrada(emp: Empleado, req: LiquidacionPreviewRequest, contrato: Opti
         prestamo         = req.prestamo,
         otros_descuentos = req.otros_descuentos,
         apv              = emp.apv_monto or Decimal("0"),
+        apv_regimen      = getattr(emp, "apv_regimen", None) or "B",
     )
 
 

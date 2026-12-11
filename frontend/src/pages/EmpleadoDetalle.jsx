@@ -68,6 +68,7 @@ export default function EmpleadoDetalle() {
       movilizacion: emp.movilizacion ?? '',
       apv_monto: emp.apv_monto ?? '',
       apv_institucion: emp.apv_institucion || '',
+      apv_regimen: emp.apv_regimen || 'B',
     })
     setError('')
     setEditando(true)
@@ -95,6 +96,7 @@ export default function EmpleadoDetalle() {
         movilizacion: Number(form.movilizacion) || 0,
         apv_monto: Number(form.apv_monto) || 0,
         apv_institucion: form.apv_institucion || null,
+        apv_regimen: form.apv_regimen || 'B',
       }
       if (!payload.id_afp) delete payload.id_afp
       if (!payload.id_isapre) delete payload.id_isapre
@@ -243,6 +245,14 @@ export default function EmpleadoDetalle() {
                 value={form.apv_institucion}
                 onChange={e => setForm(f => ({ ...f, apv_institucion: e.target.value }))} />
             </div>
+            <div className="form-group">
+              <label className="form-label">Régimen</label>
+              <select className="select" value={form.apv_regimen || 'B'}
+                onChange={e => setForm(f => ({ ...f, apv_regimen: e.target.value }))}>
+                <option value="A">A — bonificación fiscal 15% (no rebaja impuesto)</option>
+                <option value="B">B — rebaja la base del impuesto único</option>
+              </select>
+            </div>
           </div>
 
           <div style={{display:'flex', gap:8}}>
@@ -278,7 +288,7 @@ export default function EmpleadoDetalle() {
             ['AFP', afpNombre(emp.id_afp)],
             ['Salud', isapreNombre(emp.id_isapre)],
             ...(esIsapre(emp.id_isapre) ? [['Valor Plan Isapre', emp.valor_isapre_uf ? `${emp.valor_isapre_uf} UF` : '—']] : []),
-            ...(Number(emp.apv_monto) > 0 ? [['APV', `${fmt(emp.apv_monto)}${emp.apv_institucion ? ` — ${emp.apv_institucion}` : ' — misma AFP'}`]] : []),
+            ...(Number(emp.apv_monto) > 0 ? [['APV', `${fmt(emp.apv_monto)}${emp.apv_institucion ? ` — ${emp.apv_institucion}` : ' — misma AFP'} · Régimen ${emp.apv_regimen || 'B'}`]] : []),
           ].map(([k,v]) => (
             <div key={k} style={{display:'flex',justifyContent:'space-between',padding:'6px 0',borderBottom:'1px solid var(--gray-100)'}}>
               <span className="text-muted">{k}</span><span style={{fontWeight:500}}>{v || '—'}</span>

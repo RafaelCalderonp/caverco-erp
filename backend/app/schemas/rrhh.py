@@ -210,6 +210,7 @@ class EmpleadoBase(BaseModel):
     tipo_cuenta: Optional[str] = None
     numero_cuenta: Optional[str] = None
     apv_monto: Optional[Decimal] = Decimal("0")
+    apv_regimen: Optional[str] = "B"
     apv_institucion: Optional[str] = None
 
 class EmpleadoCreate(EmpleadoBase):
@@ -245,6 +246,7 @@ class EmpleadoUpdate(BaseModel):
     tipo_cuenta: Optional[str] = None
     numero_cuenta: Optional[str] = None
     apv_monto: Optional[Decimal] = None
+    apv_regimen: Optional[str] = None
     apv_institucion: Optional[str] = None
     activo: Optional[bool] = None
     activo: Optional[bool] = None
