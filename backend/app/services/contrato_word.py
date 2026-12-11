@@ -1,5 +1,6 @@
 import base64
 import io
+import re
 from datetime import date
 
 from docx import Document
@@ -125,6 +126,19 @@ def _logo_bytes(logo_url: str | None) -> bytes | None:
         return None
 
 
+def _linea_horario_con_colacion(linea: str) -> str:
+    """'Lunes a Martes 08:00 a 13:00 horas. y de 14:00 a 18:00 horas.' ->
+    'Lunes a Martes 08:00 a 13:00 hrs. y de 14:00 a 18:00 hrs. Colación 13:00 a 14:00 hrs.'
+    La colación es el intervalo entre el fin del primer bloque y el inicio del segundo."""
+    if "colaci" in linea.lower():
+        return linea
+    horas = re.findall(r"\b(\d{1,2}:\d{2})\b", linea)
+    linea = re.sub(r"\bhoras\b\.?", "hrs.", linea)
+    if len(horas) >= 4:
+        linea = linea.rstrip(". ") + f". Colación {horas[1]} a {horas[2]} hrs."
+    return linea
+
+
 def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_nombre, isapre_nombre, tipo_contrato_codigo,
                           formato: str = "A") -> bytes:
     """formato "A" (antiguo): SEGUNDO con la facultad del art. 12 y pago el día cinco hábil.
@@ -220,6 +234,8 @@ def generar_contrato_docx(empresa, empleado, contrato, cargo_nombre, obra, afp_n
         for linea in contrato.horario_detalle.splitlines():
             linea = linea.strip()
             if linea:
+                if nuevo:
+                    linea = _linea_horario_con_colacion(linea)
                 p = doc.add_paragraph()
                 p.paragraph_format.space_after = Pt(4)
                 p.paragraph_format.left_indent = Cm(1.0)
