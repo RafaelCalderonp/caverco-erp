@@ -107,13 +107,14 @@ function ExcelColumnFilter({ label, valores, seleccionados, onCambiarSeleccion, 
 const inpFiltroStyle = { fontSize: 10.5, padding: '3px 5px', boxSizing: 'border-box', border:'1px solid var(--gray-300)', borderRadius:4 }
 const popupItemStyle = { display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:12, padding:'3px 2px', borderRadius:3 }
 
-// Ciclo de estados al hacer clic: VERDE → ROJO → AUSENTE → LICENCIA → VERDE
-const CICLO = { VERDE: 'ROJO', ROJO: 'AUSENTE', AUSENTE: 'LICENCIA', LICENCIA: 'VERDE' }
+// Ciclo de estados al hacer clic: VERDE → ROJO → AUSENTE → LICENCIA → PERMISO → VERDE
+const CICLO = { VERDE: 'ROJO', ROJO: 'AUSENTE', AUSENTE: 'LICENCIA', LICENCIA: 'PERMISO', PERMISO: 'VERDE' }
 const TICK = {
   VERDE:    { icon: '✔', color: '#16a34a', bg: '#dcfce7' },
   ROJO:     { icon: '✔', color: '#dc2626', bg: '#fee2e2' },
   AUSENTE:  { icon: '✖', color: '#dc2626', bg: '#fee2e2' },
   LICENCIA: { icon: 'L', color: '#2563eb', bg: '#dbeafe' },
+  PERMISO:  { icon: 'P', color: '#9333ea', bg: '#f3e8ff' },
 }
 
 // Nombres de mes abreviados en español
@@ -293,6 +294,8 @@ function RegistroAsistencia({ periodo, centrosCosto, centroCostoId, setCentroCos
             <span><span style={{color:'#16a34a',fontWeight:700}}>✔</span> Presente hábil</span>
             <span><span style={{color:'#dc2626',fontWeight:700}}>✔</span> Presente feriado/fin de semana</span>
             <span><span style={{color:'#dc2626',fontWeight:700}}>✖</span> Ausente</span>
+            <span><span style={{color:'#2563eb',fontWeight:700}}>L</span> Licencia médica</span>
+            <span><span style={{color:'#9333ea',fontWeight:700}}>P</span> Permiso sin goce</span>
           </div>
         </div>
       )}
@@ -481,7 +484,7 @@ export default function Liquidaciones() {
         // Licencia médica se excluye de días trabajados igual que Ausente:
         // esos días no los paga el empleador, va por subsidio/Isapre, así
         // que no deben formar parte del imponible base para AFP/AFC/etc.
-        const ausenteCount = emp.asistencia.filter(s => s === 'AUSENTE' || s === 'LICENCIA').length
+        const ausenteCount = emp.asistencia.filter(s => s === 'AUSENTE' || s === 'LICENCIA' || s === 'PERMISO').length
         const dias = 30 - ausenteCount
         forms[emp.id] = {
           expanded: false,

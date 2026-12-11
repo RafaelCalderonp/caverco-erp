@@ -772,29 +772,47 @@ async def exportar_previred(periodo: str, id_empresa: int, db: AsyncSession = De
     liquidaciones, empleados_por_id = await _liquidaciones_y_empleados(periodo, id_empresa, db)
     empresa = await db.get(Empresa, id_empresa)
 
-    # Licencias médicas del período (días "L" del Registro de Asistencia) y RIMA:
-    # renta imponible del mes anterior proporcional a los días con licencia.
+    # Movimientos de personal del período según el Registro de Asistencia:
+    # tramos de días seguidos de Licencia (3), Permiso sin goce (4) o Ausencia
+    # (11); los días inhábiles (ROJO) intermedios no cortan el tramo. Para
+    # licencias se calcula la RIMA (imponible del mes anterior / 30 × días).
     year, month = int(periodo[:4]), int(periodo[5:7])
     ids = [l.id_empleado for l in liquidaciones]
     filas = (await db.execute(
-        select(RegistroAsistencia).where(
-            RegistroAsistencia.periodo == periodo, RegistroAsistencia.estado == "LICENCIA",
-            RegistroAsistencia.id_empleado.in_(ids))
+        select(RegistroAsistencia).where(RegistroAsistencia.periodo == periodo, RegistroAsistencia.id_empleado.in_(ids))
     )).scalars().all()
-    dias_lic: dict[int, list[int]] = {}
+    estados: dict[int, dict[int, str]] = {}
     for f in filas:
-        dias_lic.setdefault(f.id_empleado, []).append(f.dia)
+        estados.setdefault(f.id_empleado, {})[f.dia] = f.estado
+    COD_MOV = {"LICENCIA": "3", "PERMISO": "4", "AUSENTE": "11"}
+    tramos: dict[int, list[dict]] = {}
+    for emp_id, por_dia in estados.items():
+        actual = None
+        for d in sorted(por_dia):
+            est = por_dia[d]
+            if est in COD_MOV:
+                if actual and actual["estado"] == est:
+                    actual["hasta"], actual["dias"] = d, actual["dias"] + 1
+                else:
+                    actual = {"estado": est, "desde": d, "hasta": d, "dias": 1}
+                    tramos.setdefault(emp_id, []).append(actual)
+            elif est != "ROJO":
+                actual = None
+    con_licencia = [e for e, ts in tramos.items() if any(t["estado"] == "LICENCIA" for t in ts)]
     ant = {l.id_empleado: l.total_imponible for l in (await db.execute(
-        select(Liquidacion).where(Liquidacion.periodo == _periodo_anterior(periodo), Liquidacion.id_empleado.in_(list(dias_lic))))
-    ).scalars().all()} if dias_lic else {}
-    licencias = {}
-    for emp_id, dias in dias_lic.items():
-        dias.sort()
-        rima = int(round(float(ant.get(emp_id) or 0) / 30 * len(dias)))
-        licencias[emp_id] = {"desde": date(year, month, dias[0]), "hasta": date(year, month, dias[-1]), "rima": rima}
+        select(Liquidacion).where(Liquidacion.periodo == _periodo_anterior(periodo), Liquidacion.id_empleado.in_(con_licencia)))
+    ).scalars().all()} if con_licencia else {}
+    movimientos = {
+        emp_id: [{
+            "codigo": COD_MOV[t["estado"]],
+            "desde": date(year, month, t["desde"]), "hasta": date(year, month, t["hasta"]),
+            "rima": int(round(float(ant.get(emp_id) or 0) / 30 * (t["hasta"] - t["desde"] + 1))) if t["estado"] == "LICENCIA" else 0,
+        } for t in ts]
+        for emp_id, ts in tramos.items()
+    }
 
     try:
-        contenido = generar_csv_previred(liquidaciones, empleados_por_id, empresa=empresa, licencias=licencias)
+        contenido = generar_csv_previred(liquidaciones, empleados_por_id, empresa=empresa, movimientos=movimientos)
     except ValueError as e:
         raise HTTPException(422, str(e))
     return Response(
@@ -1096,7 +1114,7 @@ async def recalcular_liquidacion(id: int, db: AsyncSession = Depends(get_db)):
         .where(RegistroAsistencia.periodo == liq.periodo, RegistroAsistencia.id_empleado == liq.id_empleado)
     )).scalars().all()
     if filas:
-        dias = max(0, 30 - sum(1 for e in filas if e in ("AUSENTE", "LICENCIA")))
+        dias = max(0, 30 - sum(1 for e in filas if e in ("AUSENTE", "LICENCIA", "PERMISO")))
     factor = Decimal(dias) / Decimal(liq.dias_trabajados) if liq.dias_trabajados else Decimal(1)
     prop = lambda v: (Decimal(v or 0) * factor).quantize(Decimal("1"))
 
@@ -1312,8 +1330,8 @@ async def get_asistencia(
 @router.patch("/asistencia/{periodo}/celda", dependencies=[Depends(require_roles("SUPERADMIN", "ADMIN", "RRHH"))])
 async def patch_asistencia_celda(periodo: str, body: AsistenciaCeldaIn, db: AsyncSession = Depends(get_db)):
     """Actualiza el estado de una celda de asistencia."""
-    if body.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA"):
-        raise HTTPException(400, "estado debe ser VERDE, ROJO, AUSENTE o LICENCIA")
+    if body.estado not in ("VERDE", "ROJO", "AUSENTE", "LICENCIA", "PERMISO"):
+        raise HTTPException(400, "estado debe ser VERDE, ROJO, AUSENTE, LICENCIA o PERMISO")
     row = (await db.execute(
         select(RegistroAsistencia)
         .where(RegistroAsistencia.periodo == periodo)

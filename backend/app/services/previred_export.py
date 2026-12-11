@@ -128,7 +128,7 @@ def generar_csv_previred(
     empleados_por_id: dict[int, Empleado],
     centro_costo_por_emp: dict[int, str] | None = None,
     empresa=None,
-    licencias: dict | None = None,
+    movimientos: dict | None = None,
 ) -> str:
     """
     Genera el TXT de 105 campos según formato Largo Variable por Separador v58.
@@ -197,15 +197,20 @@ def generar_csv_previred(
         expectativa = int(getattr(liq, "seguro_social_empleador", 0) or 0)
         rent_prot   = int(getattr(liq, "rentabilidad_protegida_empleador", 0) or 0)
 
-        # ── Licencia médica (movimiento de personal 3 = Subsidios) ─────────
-        lic = (licencias or {}).get(emp.id)
-        mov_codigo = "3" if lic else "0"
-        mov_desde  = lic["desde"].strftime("%d-%m-%Y") if lic else ""
-        mov_hasta  = lic["hasta"].strftime("%d-%m-%Y") if lic else ""
-        rima       = str(lic["rima"]) if lic else "0"
-        rut_pag, dv_pag = ("0", "")
-        if lic and _RUT_PAGADORA_POR_SALUD.get(cod_salud):
-            rut_pag, dv_pag = _RUT_PAGADORA_POR_SALUD[cod_salud].split("-")
+        # ── Movimientos de personal (Tabla 7): el primero va en la línea
+        # principal; los siguientes en líneas adicionales (tipo de línea 01).
+        movs = (movimientos or {}).get(emp.id) or []
+
+        def _mov(m):
+            if not m:
+                return "0", "", "", "0", "0", ""
+            rut_p, dv_p = "0", ""
+            if m["codigo"] == "3" and _RUT_PAGADORA_POR_SALUD.get(cod_salud):
+                rut_p, dv_p = _RUT_PAGADORA_POR_SALUD[cod_salud].split("-")
+            return (m["codigo"], m["desde"].strftime("%d-%m-%Y"), m["hasta"].strftime("%d-%m-%Y"),
+                    str(m.get("rima") or 0), rut_p, dv_p)
+
+        mov_codigo, mov_desde, mov_hasta, rima, rut_pag, dv_pag = _mov(movs[0] if movs else None)
 
         # ── Datos generales ─────────────────────────────────────────────────
         sexo        = (emp.genero or "M").upper()[:1]
@@ -354,5 +359,27 @@ def generar_csv_previred(
 
         assert len(f) == 105, f"Se esperaban 105 campos, se generaron {len(f)}"
         buf.write(";".join(f) + "\n")
+
+        # Líneas adicionales: un movimiento de personal más cada una, según
+        # "Especificación Líneas Especiales" (Nuevo Movimiento de Personal).
+        for m in movs[1:]:
+            c, d1, d2, rima_m, rut_m, dv_m = _mov(m)
+            g = ["0"] * 105
+            g[0:12] = f[0:12]
+            g[12], g[13], g[14], g[15], g[16] = "0", "01", c, d1, d2
+            for k in (17, 24, 34, 35, 36, 40, 45, 50, 51, 52, 53, 55, 56, 75):
+                g[k] = ""
+            g[31], g[37], g[62], g[67] = "00,00", "00,00", "00,00", "00,00"
+            g[33] = "00"
+            g[39], g[44] = "000", "000"
+            g[61] = "0000"
+            g[25] = afp_codigo
+            g[74] = cod_salud
+            g[91] = rima_m
+            g[92] = "1"
+            g[95] = cod_mutual
+            g[102], g[103] = rut_m, dv_m
+            g[104] = cc_codigo
+            buf.write(";".join(g) + "\n")
 
     return buf.getvalue()
