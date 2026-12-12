@@ -158,6 +158,7 @@ async def _contrato_del_periodo(emp: Empleado, periodo: str, db: AsyncSession) -
                 Contrato.fecha_termino_real >= date(year, month, 1),
             ),
         )
+        .options(selectinload(Contrato.tipo_contrato_rel))
         .order_by(Contrato.fecha_inicio.desc())
         .limit(1)
     )
@@ -166,7 +167,8 @@ async def _contrato_del_periodo(emp: Empleado, periodo: str, db: AsyncSession) -
 
 def _build_entrada(emp: Empleado, req: LiquidacionPreviewRequest, contrato: Optional[Contrato] = None) -> EntradaLiquidacion:
     afp_nombre = emp.afp_rel.nombre if emp.afp_rel else "Cuprum"
-    tipo       = emp.tipo_contrato_rel.codigo if emp.tipo_contrato_rel else "POR_OBRA"
+    tc_contrato = getattr(contrato, "tipo_contrato_rel", None) if contrato is not None else None
+    tipo       = (tc_contrato or emp.tipo_contrato_rel).codigo if (tc_contrato or emp.tipo_contrato_rel) else "POR_OBRA"
     es_fonasa  = emp.isapre_rel.es_fonasa if emp.isapre_rel else True
     sueldo_base = contrato.sueldo_bruto if contrato else (emp.sueldo_base or Decimal("0"))
     return EntradaLiquidacion(

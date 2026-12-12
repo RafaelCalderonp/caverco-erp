@@ -128,25 +128,29 @@ async def construir_indicadores(db: AsyncSession, emp: Empleado, periodo: str) -
     empresa = await db.get(Empresa, emp.id_empresa)
     tasa_mutual = empresa.tasa_mutual if empresa and empresa.tasa_mutual is not None else Decimal("0.0348")
 
-    # Tasas AFC: primero desde el perfil del empleado, sino desde el contrato vigente
-    afc_emp  = emp.tipo_contrato_rel.afc_empleador  if emp.tipo_contrato_rel else None
-    afc_trab = emp.tipo_contrato_rel.afc_trabajador if emp.tipo_contrato_rel else None
-
-    if afc_emp is None or afc_trab is None:
-        contrato_res = await db.execute(
-            select(Contrato)
-            .options(selectinload(Contrato.tipo_contrato_rel))
-            .where(Contrato.id_empleado == emp.id, Contrato.estado == "vigente")
-            .order_by(Contrato.fecha_inicio.desc())
-            .limit(1)
-        )
-        contrato = contrato_res.scalar_one_or_none()
-        if contrato and contrato.tipo_contrato_rel:
-            afc_emp  = contrato.tipo_contrato_rel.afc_empleador  or Decimal("0.030")
-            afc_trab = contrato.tipo_contrato_rel.afc_trabajador or Decimal("0")
-        else:
-            afc_emp  = Decimal("0.030")
-            afc_trab = Decimal("0")
+    # Tasas AFC según el tipo del contrato vigente EN EL PERÍODO (un contrato
+    # finiquitado dentro del mes también cuenta); la ficha del trabajador solo
+    # como respaldo, porque puede quedar desactualizada.
+    import calendar as _cal
+    from datetime import date as _date
+    from sqlalchemy import or_ as _or
+    y, m = int(periodo[:4]), int(periodo[5:7])
+    fin = _date(y, m, _cal.monthrange(y, m)[1])
+    contrato = (await db.execute(
+        select(Contrato)
+        .options(selectinload(Contrato.tipo_contrato_rel))
+        .where(Contrato.id_empleado == emp.id, Contrato.fecha_inicio <= fin,
+               _or(Contrato.fecha_termino_real.is_(None), Contrato.fecha_termino_real >= _date(y, m, 1)))
+        .order_by(Contrato.fecha_inicio.desc())
+        .limit(1)
+    )).scalar_one_or_none()
+    tc = (contrato.tipo_contrato_rel if contrato and contrato.tipo_contrato_rel else None) or emp.tipo_contrato_rel
+    if tc is not None and tc.afc_empleador is not None:
+        afc_emp  = tc.afc_empleador
+        afc_trab = tc.afc_trabajador or Decimal("0")
+    else:
+        afc_emp  = Decimal("0.030")
+        afc_trab = Decimal("0")
 
     return IndicadoresPrevired(
         periodo=periodo,
