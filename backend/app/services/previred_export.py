@@ -155,7 +155,8 @@ def generar_csv_previred(
         # ── Datos AFP ───────────────────────────────────────────────────────
         afp_codigo  = _codigo_por_nombre(_AFP_POR_NOMBRE, emp.afp_rel.nombre, "00") if emp.afp_rel else "00"
         renta_imp   = int(liq.total_imponible or 0)
-        cot_afp     = int(liq.descuento_afp or 0)
+        # Previred informa la cotización obligatoria incluyendo el aporte del empleador (0,1%).
+        cot_afp     = int(liq.descuento_afp or 0) + int(getattr(liq, "aporte_empleador_afp", 0) or 0)
         sis         = int(liq.sis_empleador or 0)
         regimen     = "AFP" if afp_codigo != "00" else "SIP"
 

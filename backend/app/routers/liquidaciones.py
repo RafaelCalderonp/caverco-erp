@@ -348,6 +348,7 @@ async def recalcular_aportes_patronales(
         ids_empresa = {liq.id_empresa for liq in liqs}
         empresas = (await db.execute(select(Empresa).where(Empresa.id.in_(ids_empresa)))).scalars().all()
         empresa_map = {e.id: e for e in empresas}
+        tasa_afp_map = {a.id: a.tasa for a in (await db.execute(select(AFP))).scalars().all()}
         for liq in liqs:
             base = liq.total_imponible or Decimal("0")
             empresa = empresa_map.get(liq.id_empresa)
@@ -355,7 +356,11 @@ async def recalcular_aportes_patronales(
             liq.sis_empleador = _r(base * val.sis)
             liq.seguro_social_empleador = _r(base * val.seguro_social)
             liq.rentabilidad_protegida_empleador = _r(base * val.rentabilidad_protegida)
-            liq.aporte_empleador_afp = _r(base * val.aporte_empleador_afp)
+            tasa_trab = tasa_afp_map.get(liq.id_afp)
+            if tasa_trab is not None and liq.descuento_afp is not None:
+                liq.aporte_empleador_afp = _r(base * (tasa_trab + val.aporte_empleador_afp)) - liq.descuento_afp
+            else:
+                liq.aporte_empleador_afp = _r(base * val.aporte_empleador_afp)
             liq.mutual_empleador = _r(base * tasa_mutual)
             liq.total_costo_empleador = _r(
                 (liq.afc_empleador or 0) + liq.sis_empleador + liq.aporte_empleador_afp +

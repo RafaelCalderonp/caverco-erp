@@ -342,7 +342,10 @@ def calcular_liquidacion(
     # Costos patronales
     afc_emp    = _r(total_imp * ind.afc_empleador_tasa)
     sis_emp    = _r(total_imp * ind.sis)
-    aporte_afp = _r(total_imp * ind.aporte_empleador_afp)
+    # Previred calcula cotización del trabajador + aporte del empleador (0,1%)
+    # como una sola tasa y redondea una vez; el aporte es la diferencia, para
+    # que la suma cuadre al peso con Previred.
+    aporte_afp = _r(total_imp * (ind.tasa_afp + ind.aporte_empleador_afp)) - desc_afp
     seg_soc    = _r(total_imp * ind.seguro_social)
     rent_prot  = _r(total_imp * ind.rentabilidad_protegida)
     mutual_emp = _r(total_imp * ind.tasa_mutual)
