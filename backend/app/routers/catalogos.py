@@ -131,6 +131,19 @@ async def listar_centros_costo(id_empresa: Optional[int] = None, db: AsyncSessio
 
 @router.post("/centros-costo", response_model=CentroCostoOut, status_code=201)
 async def crear_centro_costo(data: CentroCostoCreate, db: AsyncSession = Depends(get_db)):
+    # El código es único por empresa: si ya existe desactivado se reactiva con
+    # el nombre indicado (conserva su historial); si está activo, se avisa.
+    existente = (await db.execute(
+        select(CentroCosto).where(CentroCosto.id_empresa == data.id_empresa, CentroCosto.codigo == data.codigo)
+    )).scalar_one_or_none()
+    if existente is not None:
+        if existente.activo:
+            raise HTTPException(status_code=409, detail=f"Ya existe el centro de costo {data.codigo} en esta empresa")
+        existente.activo = True
+        existente.nombre = data.nombre
+        await db.flush()
+        await db.refresh(existente)
+        return existente
     centro = CentroCosto(**data.model_dump())
     db.add(centro)
     await db.flush()
