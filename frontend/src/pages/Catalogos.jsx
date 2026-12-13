@@ -359,8 +359,19 @@ function PanelCentrosCosto({ empresaActual }) {
   const [editando, setEditando] = useState(null)
   const [msg, setMsg] = useState('')
 
-  const cargar = () => catalogosApi.centrosCosto().then(r => setCentros(r.data)).catch(() => {})
+  const cargar = () => catalogosApi.centrosCostoConInactivos()
+    .then(r => setCentros([...r.data].sort((a, b) => (b.activo - a.activo) || String(a.codigo).localeCompare(String(b.codigo)))))
+    .catch(() => {})
   useEffect(() => { cargar() }, [])
+
+  const activar = async (c) => {
+    try {
+      await catalogosApi.actualizarCentroCosto(c.id, { activo: true })
+      cargar()
+    } catch {
+      alert('No se pudo activar el centro de costo')
+    }
+  }
 
   const editar = (c) => {
     setEditando(c.id)
@@ -428,16 +439,19 @@ function PanelCentrosCosto({ empresaActual }) {
       </form>
 
       <TablaSimple
-        columnas={['Código','Nombre','']}
+        columnas={['Código','Nombre','Estado','']}
         filas={centros}
         renderFila={c => (
-          <tr key={c.id}>
+          <tr key={c.id} style={c.activo ? undefined : {opacity:0.6}}>
             <td><span className="badge badge-blue">{c.codigo}</span></td>
             <td style={{fontWeight:500}}>{c.nombre}</td>
+            <td><span className={`badge ${c.activo ? 'badge-green' : 'badge-gray'}`}>{c.activo ? 'Activo' : 'Inactivo'}</span></td>
             <td>
               <div className="flex items-center gap-2">
                 <button className="btn btn-outline btn-sm" onClick={() => editar(c)}>Editar</button>
-                <button className="btn btn-outline btn-sm" style={{color:'var(--danger)'}} onClick={() => desactivar(c)}>Desactivar</button>
+                {c.activo
+                  ? <button className="btn btn-outline btn-sm" style={{color:'var(--danger)'}} onClick={() => desactivar(c)}>Desactivar</button>
+                  : <button className="btn btn-primary btn-sm" onClick={() => activar(c)}>Activar</button>}
                 <button className="btn btn-outline btn-sm" style={{color:'var(--danger)'}} onClick={() => eliminar(c)}>Eliminar</button>
               </div>
             </td>

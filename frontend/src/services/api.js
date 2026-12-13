@@ -218,6 +218,7 @@ export const catalogosApi = {
   actualizarCargo: (id, d) => api.patch(`/catalogos/cargos/${id}`, d).then(r => { invalidate('cargos'); return r }),
   eliminarCargo:   (id) => api.delete(`/catalogos/cargos/${id}`).then(r => { invalidate('cargos'); return r }),
   centrosCosto:   () => cached('centros-costo',    () => api.get('/catalogos/centros-costo')),
+  centrosCostoConInactivos: () => api.get('/catalogos/centros-costo', { params: { incluir_inactivos: true } }),
   crearCentroCosto:      (d) => api.post('/catalogos/centros-costo', d).then(r => { invalidate('centros-costo'); return r }),
   actualizarCentroCosto: (id, d) => api.patch(`/catalogos/centros-costo/${id}`, d).then(r => { invalidate('centros-costo'); return r }),
   eliminarCentroCosto:   (id) => api.delete(`/catalogos/centros-costo/${id}`).then(r => { invalidate('centros-costo'); return r }),

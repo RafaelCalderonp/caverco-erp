@@ -121,8 +121,9 @@ async def eliminar_cargo(id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/centros-costo", response_model=List[CentroCostoOut])
-async def listar_centros_costo(id_empresa: Optional[int] = None, db: AsyncSession = Depends(get_db)):
-    q = select(CentroCosto).where(CentroCosto.activo == True)
+async def listar_centros_costo(id_empresa: Optional[int] = None, incluir_inactivos: bool = False,
+                                db: AsyncSession = Depends(get_db)):
+    q = select(CentroCosto) if incluir_inactivos else select(CentroCosto).where(CentroCosto.activo == True)
     if id_empresa:
         q = q.where(CentroCosto.id_empresa == id_empresa)
     result = await db.execute(q.order_by(CentroCosto.nombre))
